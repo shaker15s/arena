@@ -81,7 +81,7 @@ export function ExploreScreen({ navigation: propNav }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['courses', 'batches', 'feedback'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />
@@ -419,7 +419,7 @@ export function CourseDetailsScreen({ navigation: propNav, route }: any) {
     setJoining(true);
     try {
       const result = await joinBatchOnServer(joinBatch.id);
-      await refresh();
+      await refresh(['batches']);
       setJoinBatch(null);
       setJoinedBatchData({ batch: currentJoinBatch, waitlist: result.status === 'waitlist' });
       toast(result.status === 'waitlist' ? t('joinCode.waitlist') : t('joinCode.joined'), 'success');
@@ -522,7 +522,7 @@ export function CourseDetailsScreen({ navigation: propNav, route }: any) {
                           onPress={async () => {
                             try {
                               await startTrainingSession(activeBatch.id);
-                              await refresh();
+                              await refresh(['sessions']);
                               toast(t('explore.startLiveOk'), 'success');
                               navigation.navigate('Tabs', { tab: 'live' });
                             } catch (e) {
@@ -716,7 +716,7 @@ export function CourseDetailsScreen({ navigation: propNav, route }: any) {
                               onPress={async () => {
                                 try {
                                   await leaveBatch(b.id);
-                                  await refresh();
+                                  await refresh(['batches']);
                                   toast(t('course.leavedBatch'), 'success');
                                 } catch (error) {
                                   toast((error as Error).message, 'error');

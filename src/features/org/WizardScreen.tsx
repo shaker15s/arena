@@ -110,7 +110,7 @@ export function OrgWizardScreen({ navigation }: any) {
         })),
       });
       setCreatedJoinCode(result.joinCode);
-      await refresh();
+      await refresh(['courses', 'batches', 'sessions']);
       setDoneOpen(true);
     } catch (error) {
       toast((error as Error).message, 'error');

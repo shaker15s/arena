@@ -52,7 +52,7 @@ export function RequestsScreen({ navigation }: any) {
     setLoading(true);
     try {
       setRows(await fetchSupportRequests());
-      await refresh();
+      await refresh(['notifications']);
     } catch (error) {
       toast((error as Error).message, 'error');
     } finally {

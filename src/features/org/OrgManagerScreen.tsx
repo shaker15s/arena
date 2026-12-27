@@ -29,7 +29,7 @@ export function OrgManagerScreen() {
     setSaving(true);
     try {
       await createBranch({ name: name.trim(), governorate: gov.trim(), address: address.trim() });
-      await refresh();
+      await refresh(['core']);
       setBranchSheet(false);
       setName(''); setGov(''); setAddress('');
       toast(t('common.done') + ' ✓', 'success');
@@ -45,7 +45,7 @@ export function OrgManagerScreen() {
     setSaving(true);
     try {
       await createCommittee(committeeSheet, name.trim());
-      await refresh();
+      await refresh(['core']);
       setCommitteeSheet(null);
       setName('');
       toast(t('common.done') + ' ✓', 'success');

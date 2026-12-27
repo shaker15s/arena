@@ -65,7 +65,7 @@ export function WalletScreen({ navigation }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['points', 'gamification'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />
@@ -238,7 +238,7 @@ export function LeagueScreen({ navigation }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['gamification', 'points', 'profiles'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />
@@ -402,7 +402,7 @@ export function AchievementsScreen({ navigation }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['gamification', 'attendance', 'certificates', 'feedback'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />

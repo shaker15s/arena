@@ -69,7 +69,7 @@ export function CourseReportTab({ course, canEdit, batches }: { course: Course; 
     setBusy(true);
     try {
       await action();
-      await refresh();
+      await refresh(['courses']);
       toast(label, 'success');
     } catch (error) {
       toast((error as Error).message, 'error');

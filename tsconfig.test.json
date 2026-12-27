@@ -33,6 +33,7 @@
     "scripts/faten-ssr.ts",
     "src/design/mascot/FatenArt.tsx",
     "scripts/engine.test.ts",
+    "scripts/scoped-refresh.test.ts",
     "scripts/rls.test.ts",
     "scripts/search.test.ts",
     "scripts/calendar.test.ts",

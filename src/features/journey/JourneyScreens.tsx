@@ -54,7 +54,7 @@ export function JourneyScreen({ navigation: propNav }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['courses', 'batches', 'sessions', 'attendance', 'certificates'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />
@@ -229,7 +229,7 @@ export function JourneyMapScreen({ route, navigation: propNav }: any) {
     try {
       const detailedComment = `[المدرب: ${instructorStars}/5 | المكان والتنظيم: ${venueStars}/5] ${comment.trim()}`.trim();
       await submitCourseRating({ courseId: course.id, stars, comment: detailedComment || undefined });
-      await refresh();
+      await refresh(['feedback', 'points']);
       setRateOpen(false);
       toast(isUpdate ? t('journey.ratingUpdated') : t('journey.ratingThanks'), 'success');
     } catch (error) {
@@ -245,7 +245,7 @@ export function JourneyMapScreen({ route, navigation: propNav }: any) {
     setIssuingCert(true);
     try {
       await issueBatchCertificates(batch.id);
-      await refresh();
+      await refresh(['certificates']);
       setShowCertCelebration(true);
       toast(t('journey.certIssuedOk'), 'success');
     } catch (e) {
@@ -306,7 +306,7 @@ export function JourneyMapScreen({ route, navigation: propNav }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['courses', 'batches', 'sessions', 'attendance', 'certificates', 'feedback'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />
@@ -577,7 +577,7 @@ export function AttendanceHistoryScreen({ route, navigation }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['sessions', 'attendance', 'excuses'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />

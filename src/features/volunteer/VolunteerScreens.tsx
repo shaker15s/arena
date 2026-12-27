@@ -77,7 +77,7 @@ export function VolunteerTodayScreen({ navigation: propNav }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['sessions', 'attendance', 'batches', 'excuses', 'notifications'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />
@@ -271,7 +271,7 @@ export function MyBatchesScreen({ navigation: propNav }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['courses', 'batches', 'sessions', 'attendance'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />
@@ -641,7 +641,7 @@ export function StudentRecordScreen({ route, navigation }: any) {
     if (!note.trim()) return;
     try {
       await savePrivateNote(student.id, note.trim());
-      await refresh();
+      await refresh(['admin']);
       toast(t('student.privateNoteSaved'), 'success');
     } catch (error) {
       toast((error as Error).message, 'error');
@@ -660,7 +660,7 @@ export function StudentRecordScreen({ route, navigation }: any) {
         reason: kudosReason.trim(),
         idempotencyKey: kudosRequestId,
       });
-      await refresh();
+      await refresh(['points', 'admin']);
       setKudosOpen(false);
       setKudosReason('');
       setKudosRequestId(uid());

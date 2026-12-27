@@ -317,7 +317,7 @@ export function CertificateViewerScreen({ route, navigation }: any) {
     setActing(true);
     try {
       await revokeCertificate(cert.id, reason.trim());
-      await refresh();
+      await refresh(['certificates']);
       setRevoking(false);
       setReason('');
       toast(t('certs.rejected'), 'success');
@@ -332,7 +332,7 @@ export function CertificateViewerScreen({ route, navigation }: any) {
     setActing(true);
     try {
       await reissueCertificate(cert.id);
-      await refresh();
+      await refresh(['certificates']);
       toast(t('certs.reissued'), 'success');
     } catch (error) {
       toast((error as Error).message, 'error');

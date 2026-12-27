@@ -9,7 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session, User } from '@supabase/supabase-js';
-import { Db, Profile } from './types';
+import { Db, Profile, Role } from './types';
 import { completeMyProfile, deleteMyAccount, registerPushToken, updateMyProfile } from './actions';
 import { getDevicePushToken, subscribeToPush } from '../shared/push';
 import { openNotificationRoute } from '../app/navRef';
@@ -19,7 +19,11 @@ import {
   consumeWebAuthCallback,
   signInWithGoogle as sbSignInWithGoogle, signOut as sbSignOut, uploadAvatar as sbUploadAvatar,
 } from './supabase';
-import { applyRealtimePatch, emptyDb, fetchRemoteDb, subscribeRealtime } from './remote';
+import {
+  applyRealtimePatch, emptyDb, fetchRemoteDb, fetchTableGroups,
+  groupsForCommand, groupsForNotificationType, groupsForRealtimeTable,
+  mergeDbPatch, subscribeRealtime, TableGroup,
+} from './remote';
 import { runCommandOnServer } from './actions';
 import { clearCommands, loadCommands, markApplied, markFailed, pruneCommands, pushOfflineCommand } from '../shared/offline';
 const CACHE_KEY = 'masar.cache.v2';
@@ -63,7 +67,7 @@ interface AppCtx {
   submitOrQueue: (command: string, payload: Record<string, unknown>) => Promise<{ status: 'applied' | 'queued'; error?: string }>;
   pendingQueueCount: number;
   flushOfflineQueue: () => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: (groups?: readonly TableGroup[]) => Promise<void>;
   signInWithGoogle: () => Promise<{ ok: boolean; error: string | null }>;
   completeProfile: (draft: ProfileDraft) => Promise<{ ok: boolean; error?: string }>;
   updateProfile: (patch: Partial<ProfileDraft>) => Promise<{ ok: boolean; error?: string }>;
@@ -150,7 +154,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastSeq = useRef(0);
   const refreshInFlight = useRef<Promise<void> | null>(null);
-  const refreshQueued = useRef(false);
+  const pendingRefresh = useRef<Set<TableGroup> | 'all' | null>(null);
+  const roleRef = useRef<Role | null>(null);
   const dbRef = useRef(db);
   dbRef.current = db;
   const syncMetaRef = useRef<{ lastSyncAt: number | null; syncError: string | null }>({ lastSyncAt: null, syncError: null });
@@ -176,19 +181,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setToasts((t) => t.filter((x) => x.id !== id));
   }, []);
 
-  /** يقرأ القاعدة من السيرفر ويحدّث الحالة والكاش */
-  const refresh = useCallback(async () => {
+  /**
+   * يقرأ القاعدة (أو مجموعات جداول محددة) من السيرفر ويحدّث الحالة والكاش.
+   * يدمج الطلبات المتزامنة في مجموعة واحدة مجمّعة، ويُبقي المزامنة الكاملة
+   * للإقلاع البارد والاسترداد الصريح فقط.
+   */
+  const refresh = useCallback(async (groups?: readonly TableGroup[]) => {
     if (!SUPABASE_ENABLED) return;
-    // Realtime قد يرسل عدة أحداث للعملية الواحدة؛ كل المستهلكين ينتظرون نفس القراءة
-    // بدل فتح عشرات طلبات متوازية وإظهار بيانات أقدم فوق الأحدث.
+    if (groups !== undefined && groups.length === 0) return;
+    // Realtime أو عدة عمليات قد تطلب تحديثًا بالتوازي؛ ندمج المجموعات المطلوبة
+    // في جولة واحدة لاحقة بدل فتح عشرات الطلبات المتوازية.
     if (refreshInFlight.current) {
-      refreshQueued.current = true;
+      if (!groups) {
+        pendingRefresh.current = 'all';
+      } else if (pendingRefresh.current !== 'all') {
+        if (!pendingRefresh.current) pendingRefresh.current = new Set<TableGroup>();
+        for (const g of groups) pendingRefresh.current.add(g);
+      }
       return refreshInFlight.current;
     }
     const task = (async () => {
       setSyncing(true);
       try {
-        const fresh = await fetchRemoteDb();
+        const role = roleRef.current;
+        const fresh = groups && groups.length > 0
+          ? mergeDbPatch(dbRef.current, await fetchTableGroups(groups, { role }))
+          : await fetchRemoteDb({ role });
         // لا تُغلق الجلسات أو تغيّر الدفاتر من جهاز المستخدم. المهام المجدولة
         // وعمليات RPC الخادمية هي مصدر الحقيقة الوحيد لهذه الانتقالات.
         dbRef.current = fresh;
@@ -211,9 +229,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await task;
     } finally {
       refreshInFlight.current = null;
-      if (refreshQueued.current) {
-        refreshQueued.current = false;
-        setTimeout(() => { void refresh(); }, 0);
+      if (pendingRefresh.current) {
+        const queued = pendingRefresh.current;
+        pendingRefresh.current = null;
+        setTimeout(() => { void refresh(queued === 'all' ? undefined : [...queued]); }, 0);
       }
     }
   }, []);
@@ -234,13 +253,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         .sort((a, b) => a.deviceCreatedAt - b.deviceCreatedAt);
       setPendingQueueCount(pending.length);
       if (!pending.length) return;
-      let appliedAny = false;
+      const groupsToRefresh = new Set<TableGroup>();
       for (const c of pending) {
         try {
           const result = await runCommandOnServer(c.id, c.command, c.payload, c.deviceCreatedAt);
           if (result.status === 'applied') {
             await markApplied(c.id);
-            if (c.command !== 'mark_notifications_read') appliedAny = true;
+            for (const g of groupsForCommand(c.command)) groupsToRefresh.add(g);
           } else {
             // فشل عمل نهائي على الخادم (مثل انتهاء أهلية العذر) — لا إعادة عمياء.
             await markFailed(c.id, result.error ?? 'failed', true);
@@ -252,7 +271,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
       await syncPendingQueueCount();
-      if (appliedAny) await refresh();
+      if (groupsToRefresh.size > 0) await refresh([...groupsToRefresh]);
     } catch {
       // لا نكسر حلقة التزامن إن فشل الطابور
     } finally {
@@ -278,8 +297,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (result.status === 'applied') {
         await markApplied(cmd.id);
         await syncPendingQueueCount();
-        if (cmd.command !== 'mark_notifications_read') {
-          void refresh();
+        const affectedGroups = groupsForCommand(cmd.command);
+        if (affectedGroups.length > 0) {
+          void refresh(affectedGroups);
         }
         return { status: 'applied' };
       }
@@ -299,6 +319,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const authUser: User | null = session?.user ?? null;
     if (!authUser) {
       cacheOwner = null;
+      roleRef.current = null;
       setIdentity(null);
       setProfileId(null);
       return;
@@ -308,14 +329,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     try {
       const sb = getSupabase();
-      // PERF: المزامنة الكاملة تبدأ متوازية مع استعلام البروفايل الخفيف، لكنها
-      // لا تعترض الإقلاع — الشاشات تظهر من الكاش المحلي فور حسم الهوية.
+      const { data } = await sb.from('profiles').select('id, phone, full_name, role').eq('user_id', authUser.id).maybeSingle();
+      roleRef.current = (data?.role as Role | undefined) ?? null;
+      setProfileId(data?.id ?? null);
+      setIdentity(identityOf(authUser));
+      // PERF: بعد حسم الدور من استعلام البروفايل الخفيف، تبدأ المزامنة المقيّدة
+      // بالدور (الطالب يتجاوز جداول الإدارة) — وتكمل خلفيًا إذا كان الكاش دافئًا.
       const bgSync = refresh().catch((err) => {
         addBreadcrumb('net', 'background refresh: ' + (err as Error).message);
       });
-      const { data } = await sb.from('profiles').select('id, phone, full_name').eq('user_id', authUser.id).maybeSingle();
-      setProfileId(data?.id ?? null);
-      setIdentity(identityOf(authUser));
       // الدفء: بروفايل موجود في الكاش ⇒ المزامنة تكمل خلفيًا (افتتاحية سريعة).
       // الكاش بارد ⇒ ننتظر أول مزامنة حتى لا يومض مسار الزائر ثم ينقلب لشاشة المستخدم.
       const warm = Boolean(data?.id) && dbRef.current.profiles.some((p) => p.id === data?.id);
@@ -399,6 +421,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let isMounted = true;
     let unsubRealtime: (() => void) | undefined;
     let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+    const fallbackGroups = new Set<TableGroup>();
 
     const connectRealtime = () => {
       unsubRealtime?.();
@@ -411,8 +434,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setDb(next);
             writeCache(next);
           } else {
+            for (const g of groupsForRealtimeTable(patch.table)) fallbackGroups.add(g);
             if (fallbackTimer) clearTimeout(fallbackTimer);
-            fallbackTimer = setTimeout(() => { void refresh(); }, 150);
+            fallbackTimer = setTimeout(() => {
+              const target = [...fallbackGroups];
+              fallbackGroups.clear();
+              void refresh(target);
+            }, 150);
           }
         },
         {
@@ -466,12 +494,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // غير حرج — نستمر بدون إشعارات.
       }
     })();
-    // إشعار وارد أو نقر عليه ⇒ نحدّث البيانات كي تعكس الواجهة الحدث فورًا.
+    // إشعار وارد أو نقر عليه ⇒ نحدّث المجموعات المرتبطة بنوع الإشعار فقط.
     const unsubscribe = subscribeToPush({
-      onReceived: () => { void refresh(); },
-      onOpened: (e) => {
-        void refresh();
+      onReceived: (e) => {
         const type = String(e.data?.type ?? e.data?.kind ?? '');
+        void refresh(groupsForNotificationType(type));
+      },
+      onOpened: (e) => {
+        const type = String(e.data?.type ?? e.data?.kind ?? '');
+        void refresh(groupsForNotificationType(type));
         if (type) openNotificationRoute(type, dbRef.current.profiles.find((p) => p.id === profileId)?.role);
       },
     });
@@ -521,7 +552,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       const result = await completeMyProfile(draft);
       setProfileId(result.profile_id);
-      await refresh();
+      if (dbRef.current.branches.length > 0) {
+        await refresh(['profiles']);
+      } else {
+        await refresh();
+      }
       return { ok: true };
     } catch (error) {
       return { ok: false, error: (error as Error).message };
@@ -539,7 +574,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         phone: patch.phone ?? current.phone,
         avatarUrl: patch.avatarUrl !== undefined ? patch.avatarUrl : (current.avatarUrl ?? null),
       });
-      await refresh();
+      await refresh(['profiles']);
       return { ok: true };
     } catch (error) {
       return { ok: false, error: (error as Error).message };
@@ -548,6 +583,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await sbSignOut();
+    roleRef.current = null;
     setProfileId(null);
     setIdentity(null);
     cacheOwner = null;
@@ -565,6 +601,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     try {
       await deleteMyAccount(confirm);
       // Auth row removed server-side -> session is invalidated.
+      roleRef.current = null;
       setProfileId(null);
       setIdentity(null);
       cacheOwner = null;
@@ -608,6 +645,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => db.profiles.find((p) => p.id === profileId) ?? null,
     [db.profiles, profileId],
   );
+  if (user?.role) roleRef.current = user.role;
 
   const needsProfile = !loading && Boolean(identity) && (!user || (user.status !== 'disabled' && !user.phone));
 

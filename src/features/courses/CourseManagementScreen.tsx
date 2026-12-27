@@ -134,7 +134,7 @@ export function CourseManagementScreen({ route, navigation }: any) {
     setStartingSessionId(sess?.id ?? 'batch');
     try {
       await startTrainingSession(batch.id);
-      await refresh();
+      await refresh(['sessions']);
       toast(t('management.sessionStarted'), 'success');
       navigation.navigate('Tabs', { tab: 'live' });
     } catch (e) {
@@ -158,7 +158,7 @@ export function CourseManagementScreen({ route, navigation }: any) {
     try {
       const res = await notifySessionAbsentees(sessionId);
       toast(t('sess.absenteesNotified', { x: res.notified }), 'success');
-      await refresh();
+      await refresh(['notifications']);
     } catch (e) {
       toast((e as Error).message, 'error');
     } finally {
@@ -190,7 +190,7 @@ export function CourseManagementScreen({ route, navigation }: any) {
   const handleRevokeRole = async (cr: CourseRole) => {
     try {
       await revokeCourseRole({ courseId: course.id, userId: cr.userId, role: cr.role });
-      await refresh();
+      await refresh(['courses']);
       toast(t('management.revokeOk'), 'success');
     } catch (e) {
       toast((e as Error).message, 'error');
@@ -229,7 +229,7 @@ export function CourseManagementScreen({ route, navigation }: any) {
       />
       <ScrollView
         contentContainerStyle={{ padding: spacing.s5, gap: spacing.s4, paddingBottom: 80 }}
-        refreshControl={<RefreshControl refreshing={syncing} onRefresh={() => { void refresh(); }} tintColor={theme.brand} />}
+        refreshControl={<RefreshControl refreshing={syncing} onRefresh={() => { void refresh(['courses', 'batches', 'sessions', 'attendance']); }} tintColor={theme.brand} />}
       >
         {/* بطاقة ملخص الكورس والمالك */}
         <Card color={course.color + '14'} style={{ borderColor: course.color + '44' }}>

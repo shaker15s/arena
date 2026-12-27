@@ -107,7 +107,7 @@ export function DisputesScreen({ navigation, route }: any) {
       toast(accept ? t('disputes.accepted') : t('disputes.rejected'), accept ? 'success' : 'warn');
       setDecideOpen(null);
       setNote('');
-      await Promise.all([load(), refresh()]);
+      await Promise.all([load(), refresh(['attendance', 'points'])]);
     } catch (error) {
       toast((error as Error).message, 'error');
     } finally {

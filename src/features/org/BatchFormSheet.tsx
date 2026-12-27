@@ -122,7 +122,7 @@ export function BatchFormSheet({ visible, onClose, initialCourseId }: { visible:
           duration_min: Math.max(15, draftBatch.schedule.durationMin || 120),
         })),
       });
-      await refresh();
+      await refresh(['batches', 'sessions']);
       onClose();
       toast(t('batchAdm.published'), 'success');
     } catch (error) {
