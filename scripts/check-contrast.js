@@ -46,9 +46,10 @@ for (const name of ['lightTheme', 'darkTheme', 'oledTheme', 'liquidTheme']) {
   }
   themes[name] = map;
 }
-// دمج الوراثة كما يفعل الرانتايم (dark ← light، oled ← dark)
+// دمج الوراثة كما يفعل الرانتايم (dark ← light، oled/liquid ← dark)
 themes.darkTheme = { ...themes.lightTheme, ...themes.darkTheme };
 themes.oledTheme = { ...themes.darkTheme, ...themes.oledTheme };
+themes.liquidTheme = { ...themes.darkTheme, ...themes.liquidTheme };
 
 /** أزواج إلزامية: [الوصف، مفتاح النص، مفتاح الخلفية، الحد الأدنى] */
 const REQUIRED = [
@@ -60,9 +61,11 @@ const REQUIRED = [
   ['textMuted / bg', 'textMuted', 'bg', 4.5],
   ['textSuccess / card', 'textSuccess', 'card', 4.5],
   ['textWarn / card', 'textWarn', 'card', 4.5],
+  ['textWarn / warnSoft', 'textWarn', 'warnSoft', 4.5],
   ['textDanger / card', 'textDanger', 'card', 4.5],
   ['textAccent / card', 'textAccent', 'card', 4.5],
   ['brandText / card', 'brandText', 'card', 4.5],
+  ['brandText / brandSoft', 'brandText', 'brandSoft', 4.5],
   ['onBrand / actionPrimary', 'onBrand', 'actionPrimary', 4.5],
   ['onSuccess / actionSuccess', 'onSuccess', 'actionSuccess', 4.5],
   ['onBrand / actionDanger', 'onBrand', 'actionDanger', 4.5],
@@ -104,9 +107,110 @@ for (const [themeName, map] of Object.entries(themes)) {
     );
   }
 }
+// ── فحص ثابت: منع استخدام التوكنز الزخرفية الخام في ألوان النصوص ────
+const RAW_TOKEN_RE = /\btheme\.(brand|danger|success|warn)\b/g;
+const SAFE_SUGGESTION = {
+  brand: 'brandText',
+  danger: 'textDanger',
+  success: 'textSuccess',
+  warn: 'textWarn',
+};
+
+function walkTs(dir, acc = []) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) walkTs(full, acc);
+    else if (/\.tsx?$/.test(e.name)) acc.push(full);
+  }
+  return acc;
+}
+
+function extractOpeningTag(src, startIdx) {
+  let depth = 0;
+  let quote = null;
+  for (let i = startIdx; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') depth = Math.max(0, depth - 1);
+    else if (ch === '>' && depth === 0) return src.slice(startIdx, i + 1);
+  }
+  return '';
+}
+
+function extractPropBraces(tag, propStart) {
+  let depth = 0;
+  let quote = null;
+  for (let i = propStart; i < tag.length; i += 1) {
+    const ch = tag[i];
+    if (quote) {
+      if (ch === '\\') { i += 1; continue; }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return tag.slice(propStart, i + 1);
+    }
+  }
+  return '';
+}
+
+const scanFiles = [
+  ...walkTs(path.join(ROOT, 'src', 'design')),
+  path.join(ROOT, 'src', 'app', 'RootNavigator.tsx'),
+];
+const rawTextViolations = [];
+
+for (const file of scanFiles) {
+  if (!fs.existsSync(file)) continue;
+  const rel = path.relative(ROOT, file);
+  const content = fs.readFileSync(file, 'utf8');
+  for (const m of content.matchAll(/<(?:Txt|Text)\b/g)) {
+    const tag = extractOpeningTag(content, m.index);
+    if (!tag) continue;
+    const lineNum = content.slice(0, m.index).split('\n').length;
+    // فحص خاصية color={...}
+    for (const cm of tag.matchAll(/\bcolor\s*=\s*\{/g)) {
+      const expr = extractPropBraces(tag, cm.index + cm[0].length - 1);
+      for (const tm of expr.matchAll(RAW_TOKEN_RE)) {
+        rawTextViolations.push(
+          `${rel}:${lineNum} — color يستخدم theme.${tm[1]} على نص؛ استخدم theme.${SAFE_SUGGESTION[tm[1]]}.`,
+        );
+      }
+    }
+    // فحص color: داخل style={...}
+    for (const sm of tag.matchAll(/\bstyle\s*=\s*\{/g)) {
+      const expr = extractPropBraces(tag, sm.index + sm[0].length - 1);
+      for (const cm of expr.matchAll(/\bcolor\s*:\s*([^,}]+)/g)) {
+        for (const tm of cm[1].matchAll(RAW_TOKEN_RE)) {
+          rawTextViolations.push(
+            `${rel}:${lineNum} — style.color يستخدم theme.${tm[1]} على نص؛ استخدم theme.${SAFE_SUGGESTION[tm[1]]}.`,
+          );
+        }
+      }
+    }
+  }
+}
+
+console.log('\n▸ فحص التوكنز الخام على النصوص (src/design/ + src/app/RootNavigator.tsx)');
+if (rawTextViolations.length) {
+  failures += rawTextViolations.length;
+  for (const v of rawTextViolations) console.log(`  ✗ ${v}`);
+} else {
+  console.log(`  ✓ لا استخدام خام لـ theme.brand/danger/success/warn على النصوص (${scanFiles.length} ملفًا).`);
+}
+
 console.log('\n───────────────────────────────────────────────────────');
 if (failures) {
-  console.error(`✗ فشل: ${failures} زوجًا دون الحد الأدنى — صحّح التوكنز قبل أي إصدار.`);
+  console.error(`✗ فشل: ${failures} مخالفة تباين — صحّح التوكنز أو استخداماتها قبل أي إصدار.`);
   process.exit(1);
 }
-console.log(`✅ تباين سليم — ${checked} زوجًا مُقاسًا عبر ${Object.keys(themes).length} ثيمات.`);
+console.log(`✅ تباين سليم — ${checked} زوجًا مُقاسًا عبر ${Object.keys(themes).length} ثيمات + ${scanFiles.length} ملفًا خاليًا من التوكنز الخام على النصوص.`);

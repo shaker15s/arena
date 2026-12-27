@@ -69,7 +69,13 @@
         scripts/check-a11y.js تفشل إذا تباعدتا — مصدر واحد للحقيقة.
       */
       :root { --masar-focus: #0066CC; }
-      @media (prefers-color-scheme: dark) { :root { --masar-focus: #6FB3FF; } }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) { --masar-focus: #6FB3FF; }
+      }
+      html[data-theme="light"] { --masar-focus: #0066CC; }
+      html[data-theme="dark"],
+      html[data-theme="oled"] { --masar-focus: #6FB3FF; }
+      html[data-theme="liquid"] { --masar-focus: #38BDF8; }
 
       /* حلقة واضحة عند التنقل بالكيبورد فقط (لا تظهر مع اللمس/الماوس) */
       :focus-visible {
@@ -115,14 +121,28 @@
       }
       /* تباين أعلى لمن يطلبه النظام */
       @media (prefers-contrast: more) {
-        :root { --masar-focus: #004A99; }
-        @media (prefers-color-scheme: dark) { :root { --masar-focus: #9CCBFF; } }
+        :root:not([data-theme]) { --masar-focus: #004A99; }
+        html[data-theme="light"] { --masar-focus: #004A99 !important; }
+        html[data-theme="dark"],
+        html[data-theme="oled"],
+        html[data-theme="liquid"] { --masar-focus: #9CCBFF !important; }
+        @media (prefers-color-scheme: dark) {
+          :root:not([data-theme]) { --masar-focus: #9CCBFF; }
+        }
       }
       /* FUNC-10: تباين عالٍ يختاره المستخدم من الإعدادات (يشتد مع إعداد النظام).
          نرفع قوة الحدود والفواصل وحلقة التركيز بدل تغيير الألوان — التغيير
          اللوني كان سيُخلّ بنسب التباين المقيسة في check-contrast. */
       html.masar-contrast {
-        --masar-focus: #004A99;
+        --masar-focus: #004A99 !important;
+      }
+      html.masar-contrast[data-theme="light"] {
+        --masar-focus: #004A99 !important;
+      }
+      html.masar-contrast[data-theme="dark"],
+      html.masar-contrast[data-theme="oled"],
+      html.masar-contrast[data-theme="liquid"] {
+        --masar-focus: #9CCBFF !important;
       }
       html.masar-contrast * {
         border-color: currentColor !important;
@@ -133,7 +153,7 @@
         text-underline-offset: 2px;
       }
       @media (prefers-color-scheme: dark) {
-        html.masar-contrast { --masar-focus: #9CCBFF; }
+        html.masar-contrast:not([data-theme]) { --masar-focus: #9CCBFF !important; }
       }
       /* fallback يضمن تقليل الشفافية في كل متصفح يدعم الميزة أو من إعداد التطبيق. */
       @media (prefers-reduced-transparency: reduce) {

@@ -193,15 +193,15 @@ function TabButton({ tab, active, badge, onPress, index, total }: {
         {badge && badge > 0 ? (
           <View style={{
             position: 'absolute', top: -7, end: -11,
-            backgroundColor: theme.danger, borderRadius: 9,
+            backgroundColor: theme.actionDanger, borderRadius: 9,
             minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center',
             paddingHorizontal: 4, borderWidth: 2, borderColor: theme.card,
           }}>
-            <Txt variant="micro" color="#fff" style={{ fontSize: 9, lineHeight: 11 }}>{badge > 99 ? '99+' : badge}</Txt>
+            <Txt variant="micro" color={theme.onBrand} style={{ fontSize: 9, lineHeight: 11 }}>{badge > 99 ? '99+' : badge}</Txt>
           </View>
         ) : null}
       </Animated.View>
-      <Txt variant="micro" color={active ? theme.brand : theme.textMuted} style={{ fontSize: 10, lineHeight: 13, textAlign: 'center' }} numberOfLines={1}>
+      <Txt variant="micro" color={active ? theme.brandText : theme.textMuted} style={{ fontSize: 10, lineHeight: 13, textAlign: 'center' }} numberOfLines={1}>
         {tab.label}
       </Txt>
     </Pressable>
