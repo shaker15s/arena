@@ -1906,33 +1906,76 @@ export function checkInstructorConflict(db: Db, instructorId: string, days: numb
 
 export function dashboardStats(db: Db, branchId?: string) {
   const branches = db.branches.filter((b) => !branchId || b.id === branchId);
-  const branchIds = branches.map((b) => b.id);
-  const batches = db.batches.filter((b) => !branchId || branchIds.includes(b.branchId));
-  const activeBatches = batches.filter((b) => b.status === 'active' || b.status === 'scheduled');
-  const students = db.profiles.filter((p) => p.role === 'student' && (!branchId || branchIds.includes(p.branchId ?? '')));
-  const att = db.attendance.filter((a) => {
-    const s = db.sessions.find((x) => x.id === a.sessionId);
-    return s && (!branchId || branchIds.includes(batchOf(db, s.batchId)?.branchId ?? ''));
-  });
-  const honored = att.filter((a) => a.status !== 'absent').length;
-  const month = monthKeyOf(Date.now());
-  const certsMonth = db.certificates.filter((c) => monthKeyOf(c.issuedAt) === month).length;
-  // اتجاه 6 أسابيع
-  const trend: number[] = [];
-  for (let w = 5; w >= 0; w--) {
-    const wk = weekStartOf(Date.now() - w * 7 * 86_400_000);
-    const rows = att.filter((a) => {
-      const s = db.sessions.find((x) => x.id === a.sessionId);
-      return s && weekStartOf(s.startsAt) === wk;
-    });
-    const hon = rows.filter((a) => a.status !== 'absent').length;
-    trend.push(rows.length === 0 ? 0 : Math.round((hon / rows.length) * 100));
+  const branchIdSet = new Set(branches.map((b) => b.id));
+
+  const batchBranchById = new Map<string, string>();
+  let activeBatches = 0;
+  for (const b of db.batches) {
+    if (!batchBranchById.has(b.id)) {
+      batchBranchById.set(b.id, b.branchId);
+    }
+    if ((!branchId || branchIdSet.has(b.branchId)) && (b.status === 'active' || b.status === 'scheduled')) {
+      activeBatches += 1;
+    }
   }
+
+  let students = 0;
+  for (const p of db.profiles) {
+    if (p.role === 'student' && (!branchId || branchIdSet.has(p.branchId ?? ''))) {
+      students += 1;
+    }
+  }
+
+  const sessionById = new Map<string, TrainingSession>();
+  for (const s of db.sessions) {
+    if (!sessionById.has(s.id)) {
+      sessionById.set(s.id, s);
+    }
+  }
+
+  const now = Date.now();
+  const month = monthKeyOf(now);
+  const certsMonth = db.certificates.filter((c) => monthKeyOf(c.issuedAt) === month).length;
+
+  // اتجاه 6 أسابيع
+  const weekIndexByStart = new Map<number, number>();
+  for (let w = 5; w >= 0; w--) {
+    weekIndexByStart.set(weekStartOf(now - w * 7 * 86_400_000), 5 - w);
+  }
+
+  const weekTotal = [0, 0, 0, 0, 0, 0];
+  const weekHonored = [0, 0, 0, 0, 0, 0];
+  const sessionWeekCache = new Map<string, number>();
+  let attTotal = 0;
+  let honored = 0;
+
+  for (const a of db.attendance) {
+    const s = sessionById.get(a.sessionId);
+    if (!s) continue;
+    if (branchId && !branchIdSet.has(batchBranchById.get(s.batchId) ?? '')) continue;
+    attTotal += 1;
+    const isHonored = a.status !== 'absent';
+    if (isHonored) honored += 1;
+
+    let wk = sessionWeekCache.get(s.id);
+    if (wk === undefined) {
+      wk = weekStartOf(s.startsAt);
+      sessionWeekCache.set(s.id, wk);
+    }
+    const bucket = weekIndexByStart.get(wk);
+    if (bucket !== undefined) {
+      weekTotal[bucket] += 1;
+      if (isHonored) weekHonored[bucket] += 1;
+    }
+  }
+
+  const trend = weekTotal.map((total, idx) => (total === 0 ? 0 : Math.round((weekHonored[idx] / total) * 100)));
+
   return {
     branchesCount: branches.length,
-    activeBatches: activeBatches.length,
-    students: students.length,
-    avgAttendance: att.length === 0 ? (students.length > 0 ? 100 : 0) : Math.round((honored / att.length) * 100),
+    activeBatches,
+    students,
+    avgAttendance: attTotal === 0 ? (students > 0 ? 100 : 0) : Math.round((honored / attTotal) * 100),
     certsMonth,
     trend,
   };
