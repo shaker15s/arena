@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, RefreshControl, ScrollView, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
-import { useApp } from '../../data/store';
+import { useAppActions, useAuth, useDb, useSyncStatus } from '../../data/store';
 import {
   courseOf, dashboardStats, profileOf, seatCounts,
 } from '../../data/engine';
@@ -30,7 +30,10 @@ export function DashboardScreen({ navigation: propNav }: any) {
   const navigation = propNav ?? hookNav;
   const { t } = useI18n();
   const { theme } = useTheme();
-  const { db, user, unreadCount, refresh, syncing, lastSyncAt, toast } = useApp();
+  const { db, unreadCount } = useDb();
+  const { user } = useAuth();
+  const { syncing, lastSyncAt } = useSyncStatus();
+  const { refresh, toast } = useAppActions();
   const tabs = useTabs();
   const [branchFilter, setBranchFilter] = useState<string>('all');
   const [exporting, setExporting] = useState(false);
@@ -74,9 +77,13 @@ export function DashboardScreen({ navigation: propNav }: any) {
     }
   };
 
-  if (!user) return null;
+  const stats = useMemo(
+    () => dashboardStats(db, branchFilter === 'all' ? undefined : branchFilter),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [db.branches, db.batches, db.profiles, db.attendance, db.sessions, db.certificates, branchFilter],
+  );
 
-  const stats = dashboardStats(db, branchFilter === 'all' ? undefined : branchFilter);
+  if (!user) return null;
 
   const handleExportOrgCsv = async () => {
     try {

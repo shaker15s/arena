@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
-import { useApp } from '../data/store';
+import { useAppActions, useAuth, useDb, useSyncStatus } from '../data/store';
 import { useTheme } from '../design/theme';
 import { useI18n } from '../i18n';
 import { Btn, Card, FadeIn, OfflineQueueBanner, Spacer, Txt } from '../design/components';
@@ -423,7 +423,8 @@ function TabsScaffold({ tabs, renders, initial, fab, badges, maxWidth = 1440, re
   }, [tab, tabs, t]);
 
   const ctx = useMemo(() => ({ tab, setTab: handleSelectTab }), [tab]);
-  const { online, pendingQueueCount, flushOfflineQueue } = useApp();
+  const { online, pendingQueueCount } = useSyncStatus();
+  const { flushOfflineQueue } = useAppActions();
 
   return (
     <TabsContext.Provider value={ctx}>
@@ -483,7 +484,8 @@ function StudentTabs({ navigation, route }: any) {
 // ─── تبويبات المتطوع/المدرب ───
 function VolunteerTabs({ route }: any) {
   const { t } = useI18n();
-  const { db, user } = useApp();
+  const { db } = useDb();
+  const { user } = useAuth();
   const pendingExcuses = user
     ? db.excuses.filter((e) => e.status === 'pending').length
     : 0;
@@ -629,7 +631,7 @@ function AdminStack() {
 }
 
 function AuthStack() {
-  const { authError } = useApp();
+  const { authError } = useAuth();
   const [initial, setInitial] = useState<'Onboarding' | 'SignIn' | null>(() => {
     if (authError) return 'SignIn';
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
@@ -667,7 +669,7 @@ function AuthStack() {
 }
 
 function NotFoundScreen({ navigation }: any) {
-  const { user } = useApp();
+  const { user } = useAuth();
   const { theme } = useTheme();
   const { t } = useI18n();
   return (
@@ -708,7 +710,7 @@ function NotFoundScreen({ navigation }: any) {
 }
 
 function DisabledAccountScreen() {
-  const { logout } = useApp();
+  const { logout } = useAppActions();
   const { theme } = useTheme();
   const { t } = useI18n();
   return (
@@ -776,7 +778,7 @@ const ROUTE_TITLE_KEYS: Record<string, string> = {
 
 // ─── الجذر ───
 export function RootNavigator() {
-  const { user, needsProfile } = useApp();
+  const { user, needsProfile } = useAuth();
   const { theme, isDark } = useTheme();
   const { t } = useI18n();
 
