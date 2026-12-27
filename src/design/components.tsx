@@ -557,69 +557,76 @@ export function Segmented<T extends string>({ options, value, onChange, scrollab
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          accessibilityRole="tablist"
           contentContainerStyle={{
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 6,
             paddingHorizontal: 2,
           }}
           style={Platform.OS === 'web' ? ({ overflowX: 'auto', scrollbarWidth: 'none', WebkitOverflowScrolling: 'touch' } as any) : undefined}
         >
-          {options.map((opt, index) => {
-            const active = opt.value === value;
-            return (
-              <Pressable
-                key={opt.value}
-                ref={(el: any) => { rovingRefs.current[index] = el as HTMLElement | null; }}
-                {...rovingTabIndex(index, activeIndex)}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={opt.label}
-                hitSlop={hitSlop.small}
-                onPress={() => { impactLight(); onChange(opt.value); }}
-                style={({ pressed }) => ([
-                  webPointer,
-                  {
-                    flexShrink: 0,
-                    flexDirection: 'row',
-                    gap: 6,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: active ? theme.card : 'transparent',
-                    borderRadius: radii.full,
-                    paddingVertical: 8,
-                    paddingHorizontal: 14,
-                    minHeight: 38,
-                    borderWidth: active ? borderWidth.hairline : 0,
-                    // الرقاقة النشطة في المقطع (segmented control): حدود سطح عادية —
-                    // ألوان مادة الزجاج (glassBorder) محصورة في GlassSurface حسب السياسة.
-                    borderColor: active ? theme.line : 'transparent',
-                    shadowColor: theme.glassShadow,
-                    ...(active ? shadows.control : { shadowOpacity: 0, shadowRadius: 0 }),
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ])}
-              >
-                {opt.icon ? (
-                  <Icon
-                    name={opt.icon}
-                    size={componentTokens.segmented.iconSize}
-                    color={active ? theme.brand : theme.textMuted}
-                  />
-                ) : null}
-                <Txt
-                  variant="caption"
-                  bold={active}
-                  color={active ? theme.text : theme.textMuted}
-                  numberOfLines={1}
-                  shrink
+          <View
+            accessibilityRole="tablist"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {options.map((opt, index) => {
+              const active = opt.value === value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  ref={(el: any) => { rovingRefs.current[index] = el as HTMLElement | null; }}
+                  {...rovingTabIndex(index, activeIndex)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={opt.label}
+                  hitSlop={hitSlop.small}
+                  onPress={() => { impactLight(); onChange(opt.value); }}
+                  style={({ pressed }) => ([
+                    webPointer,
+                    {
+                      flexShrink: 0,
+                      flexDirection: 'row',
+                      gap: 6,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: active ? theme.card : 'transparent',
+                      borderRadius: radii.full,
+                      paddingVertical: 8,
+                      paddingHorizontal: 14,
+                      minHeight: 38,
+                      borderWidth: active ? borderWidth.hairline : 0,
+                      // الرقاقة النشطة في المقطع (segmented control): حدود سطح عادية —
+                      // ألوان مادة الزجاج (glassBorder) محصورة في GlassSurface حسب السياسة.
+                      borderColor: active ? theme.line : 'transparent',
+                      shadowColor: theme.glassShadow,
+                      ...(active ? shadows.control : { shadowOpacity: 0, shadowRadius: 0 }),
+                      opacity: pressed ? 0.75 : 1,
+                    },
+                  ])}
                 >
-                  {opt.label}
-                </Txt>
-              </Pressable>
-            );
-          })}
+                  {opt.icon ? (
+                    <Icon
+                      name={opt.icon}
+                      size={componentTokens.segmented.iconSize}
+                      color={active ? theme.brand : theme.textMuted}
+                    />
+                  ) : null}
+                  <Txt
+                    variant="caption"
+                    bold={active}
+                    color={active ? theme.text : theme.textMuted}
+                    numberOfLines={1}
+                    shrink
+                  >
+                    {opt.label}
+                  </Txt>
+                </Pressable>
+              );
+            })}
+          </View>
         </ScrollView>
       </View>
     );
@@ -834,6 +841,8 @@ export function Input({
           <input
             ref={dateInputRef as any}
             type="date"
+            tabIndex={-1}
+            aria-hidden="true"
             style={{ position: 'absolute', opacity: 0, width: 0, height: 0, pointerEvents: 'none' }}
             onChange={(e) => {
               if (e.target.value) {
@@ -1411,7 +1420,7 @@ export function CustomSwitch({
   onChange: (v: boolean) => void;
   color?: string;
   disabled?: boolean;
-  accessibilityLabel?: string;
+  accessibilityLabel: string;
 }) {
   const { theme } = useTheme();
   const { impactLight, impactMedium } = useHaptics();
@@ -1452,7 +1461,7 @@ export function CustomSwitch({
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel={accessibilityLabel ?? (value ? 'مفعّل' : 'معطّل')}
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ checked: value, disabled }}
       disabled={disabled}
       onPress={() => {

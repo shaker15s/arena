@@ -54,6 +54,8 @@ export function SessionCompleteCelebration({
   const cardScale = useRef(new Animated.Value(0.9)).current;
   const xpScale = useRef(new Animated.Value(1)).current;
   const flamePulse = useRef(new Animated.Value(1)).current;
+  // A11Y-12: حصر التركيز داخل نافذة الاحتفال + إغلاق بـEscape + إرجاع التركيز عند الإغلاق
+  const trapRef = useFocusTrap<View>({ active: visible, onEscape: onClose });
 
   useEffect(() => {
     if (!visible) {
@@ -118,12 +120,22 @@ export function SessionCompleteCelebration({
     }
   };
 
+  const dialogLabel = sessionTitle
+    ? `${t('a11y.sessionCompleteDialog')} — ${sessionTitle}`
+    : t('a11y.sessionCompleteDialog');
+
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose}>
       <View style={[styles.overlay, { backgroundColor: theme.overlay }]}>
         <ConfettiExplosion count={50} />
 
         <Animated.View
+          ref={trapRef as unknown as React.Ref<View>}
+          accessibilityViewIsModal
+          accessibilityLabel={dialogLabel}
+          {...(Platform.OS === 'web'
+            ? ({ role: 'dialog', 'aria-modal': true, 'aria-label': dialogLabel } as unknown as object)
+            : {})}
           style={[
             styles.card,
             {

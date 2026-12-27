@@ -68,6 +68,34 @@ for (const file of walk(SRC)) {
     }
   });
 
+  // 3b) A11Y-32: كل <CustomSwitch> يجب أن يحمل accessibilityLabel صريحًا
+  for (const m of src.matchAll(/<CustomSwitch\b/g)) {
+    let idx = m.index + m[0].length;
+    let braceDepth = 0;
+    let inQuote = null;
+    while (idx < src.length) {
+      const ch = src[idx];
+      if (inQuote) {
+        if (ch === '\\') { idx += 2; continue; }
+        if (ch === inQuote) inQuote = null;
+      } else if (ch === '"' || ch === "'" || ch === '`') {
+        inQuote = ch;
+      } else if (ch === '{') {
+        braceDepth += 1;
+      } else if (ch === '}') {
+        braceDepth = Math.max(0, braceDepth - 1);
+      } else if (braceDepth === 0 && ch === '>') {
+        break;
+      }
+      idx += 1;
+    }
+    const tag = src.slice(m.index, idx + 1);
+    if (!/\baccessibilityLabel=/.test(tag)) {
+      const lineNo = src.slice(0, m.index).split('\n').length;
+      errors.push(`${rel}:${lineNo} — <CustomSwitch> بلا accessibilityLabel (A11Y-32).`);
+    }
+  }
+
   // 4) ممنوع نص عربي مضمّن داخل خصائص الوصول (يجب أن يأتي من i18n)
   //    يغطي الشكل النصي المباشر (`="..."`) والقوالب النصية (`={\`...\`}`).
   for (const m of src.matchAll(/accessibility(?:Label|Hint)=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
@@ -121,12 +149,12 @@ for (const file of walk(SRC)) {
   }
 }
 
-// 6b) A11Y-13/14/15: كل ملف يستخدم <Modal> يجب أن يستخدم useFocusTrap
+// 6b) A11Y-13/14/15: كل ملف يستخدم <Modal> يجب أن يستدعي useFocusTrap فعليًا (وليس مجرد استيراد)
 for (const file of walk(SRC)) {
   const rel = path.relative(ROOT, file);
   const src = fs.readFileSync(file, 'utf8');
-  if (/<Modal\b/.test(src) && !/\buseFocusTrap\b/.test(src)) {
-    errors.push(`${rel} — استخدام <Modal> بدون useFocusTrap (A11Y-13/14/15).`);
+  if (/<Modal\b/.test(src) && !/\buseFocusTrap(?:<[^>\n]+>)?\s*\(/.test(src)) {
+    errors.push(`${rel} — استخدام <Modal> بدون استدعاء useFocusTrap( (A11Y-13/14/15).`);
   }
 }
 

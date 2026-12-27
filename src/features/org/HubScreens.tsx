@@ -351,6 +351,7 @@ function BadgeStudio() {
                   <Tag label={t(`achievements.rarity.${badge.rarity}` as any)} color={rarityColor(badge.rarity)} bg={rarityColor(badge.rarity) + '1F'} />
                   <CustomSwitch
                     value={badge.active}
+                    accessibilityLabel={lang === 'ar' ? badge.nameAr : badge.nameEn}
                     onChange={async (v) => {
                       try {
                         await setBadgeActive(badge.code, v);

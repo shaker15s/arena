@@ -1124,6 +1124,8 @@ export const en: Record<DictKey, string> = {
   'a11y.mascotImage': 'Faten — the Masar mascot',
   'a11y.torch': 'Toggle flashlight',
   'a11y.emergencyCode': 'Enter the 6-digit emergency code',
+  'a11y.emergencyCodeHint': 'Enter the 6 digits shown on the instructor screen to check in',
+  'a11y.sessionCompleteDialog': 'Session check-in complete',
   'a11y.skipToContent': 'Skip to content',
   'a11y.insightDismiss': 'Dismiss insight',
   'a11y.insightAction': 'Run insight action',

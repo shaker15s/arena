@@ -484,8 +484,9 @@ export function ScannerScreen({ navigation }: any) {
           {/* مربعات OTP الزجاجية المنفصلة مع دعم النقر والاهتزاز عند الخطأ */}
           <Animated.View style={{ transform: [{ translateX: otpShakeAnim }], position: 'relative', marginVertical: 4 }}>
             <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('a11y.emergencyCode')}
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              {...(Platform.OS === 'web' ? ({ 'aria-hidden': true, tabIndex: -1 } as unknown as object) : {})}
               onPress={() => inputRef.current?.focus()}
               style={styles.otpBoxesRow}
             >
@@ -513,6 +514,8 @@ export function ScannerScreen({ navigation }: any) {
             <TextInput
               ref={inputRef}
               value={code}
+              accessibilityLabel={t('a11y.emergencyCode')}
+              accessibilityHint={t('a11y.emergencyCodeHint')}
               onChangeText={(v) => {
                 const normalized = v
                   .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))

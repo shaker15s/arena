@@ -341,7 +341,11 @@ export function NotificationsScreen({ navigation }: any) {
                 <Icon name={row.icon} size={19} color={theme.brand} />
                 <Txt variant="bodyMed" style={{ flex: 1 }}>{row.label}</Txt>
               </Row>
-              <CustomSwitch value={prefs[row.key]} onChange={() => togglePref(row.key)} />
+              <CustomSwitch
+                value={prefs[row.key]}
+                onChange={() => togglePref(row.key)}
+                accessibilityLabel={row.label}
+              />
             </Row>
           </Card>
         ))}
