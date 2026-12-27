@@ -7,7 +7,7 @@ import {
   rpcIssueCertificates, rpcManualMark, rpcReissueCertificate, rpcReviewExcuse, rpcRevokeCertificate,
   rpcStartSession, rpcSubmitExcuse, rpcSubmitSessionFeedback, rpcUpdateRule, settlePreviousMonthBonus, simulateWeekClose,
   streakSnapshot, courseOutline, sessionsOfBatch, courseFeedback, courseReportSummary,
-  badgeProgressDetail, nearestBadge, badgeBoard,
+  badgeProgressDetail, nearestBadge, badgeBoard, dashboardStats,
 } from '../src/data/engine';
 import {
   agendaFor, nextAgendaItem, todayAgenda, daySummary,
@@ -543,6 +543,118 @@ const MIN = 60_000;
   ok(relativeDayLabel(t0 + 20 * 24 * 60 * MIN, 'ar', t0).includes('أسبوعين'), 'الوقت: البعيد جدًا لا يعدّ أيامًا');
   ok(dayTimeLabel(tenMin, 'ar', t0).includes('·'), 'الوقت: سطر اليوم والوقت مكوّن من جزئين');
   ok(formatDuration(90 * MIN, 'ar').includes('ساعة'), 'المدة: 90 دقيقة = ساعة و30 دقيقة', formatDuration(90 * MIN, 'ar'));
+
+  // ═ 19) إحصائيات اللوحة (dashboardStats): فهرسة الجلسات واتجاه 6 أسابيع ═
+  console.log('\n═ 19) إحصائيات اللوحة (dashboardStats) ═');
+  {
+    const DAY = 86_400_000;
+    const WEEK = 7 * DAY;
+    const baseDb = buildSeedDb();
+    const now = Date.now();
+    const sampleBranch = baseDb.branches[0];
+    const sampleBatch = baseDb.batches[0];
+    const sampleSession = baseDb.sessions[0];
+    const sampleAtt = baseDb.attendance[0];
+    const sampleStudent = baseDb.profiles.find((p) => p.role === 'student')!;
+    const sampleCert = baseDb.certificates[0];
+
+    const statsDb = {
+      ...baseDb,
+      branches: [
+        { ...sampleBranch, id: 'br_a', name: 'فرع أ' },
+        { ...sampleBranch, id: 'br_b', name: 'فرع ب' },
+      ],
+      batches: [
+        { ...sampleBatch, id: 'bat_a1', branchId: 'br_a', status: 'active' as const },
+        { ...sampleBatch, id: 'bat_a2', branchId: 'br_a', status: 'completed' as const },
+        { ...sampleBatch, id: 'bat_b1', branchId: 'br_b', status: 'scheduled' as const },
+      ],
+      profiles: [
+        { ...sampleStudent, id: 'st_a1', role: 'student' as const, branchId: 'br_a' },
+        { ...sampleStudent, id: 'st_a2', role: 'student' as const, branchId: 'br_a' },
+        { ...sampleStudent, id: 'st_b1', role: 'student' as const, branchId: 'br_b' },
+      ],
+      sessions: [
+        // أسبوع قبل 5 أسابيع (trend[0]): فرع أ — 1 حاضر، 1 غائب => 50%
+        { ...sampleSession, id: 's_w5_a', batchId: 'bat_a1', startsAt: now - 5 * WEEK },
+        // أسبوع قبل 2 أسبوعين (trend[3]): فرع أ — 2 حاضر، 1 غائب => 67%
+        { ...sampleSession, id: 's_w2_a', batchId: 'bat_a1', startsAt: now - 2 * WEEK },
+        // الأسبوع الحالي (trend[5]): فرع ب — 1 حاضر، 0 غائب => 100%
+        { ...sampleSession, id: 's_w0_b', batchId: 'bat_b1', startsAt: now },
+        // مكرر لنفس المعرف: يجب الاحتفاظ بأول جلسة مطابقة فقط (مثل Array.find)
+        { ...sampleSession, id: 's_w0_b', batchId: 'bat_a1', startsAt: now - 4 * WEEK },
+        // جلسة تشير لمجموعة غير موجودة
+        { ...sampleSession, id: 's_orphan_batch', batchId: 'bat_missing', startsAt: now - 1 * WEEK },
+        // جلسة خارج نافذة 6 أسابيع
+        { ...sampleSession, id: 's_old', batchId: 'bat_a1', startsAt: now - 8 * WEEK },
+      ],
+      attendance: [
+        { ...sampleAtt, id: 'a1', sessionId: 's_w5_a', userId: 'st_a1', status: 'present' as const },
+        { ...sampleAtt, id: 'a2', sessionId: 's_w5_a', userId: 'st_a2', status: 'absent' as const },
+        { ...sampleAtt, id: 'a3', sessionId: 's_w2_a', userId: 'st_a1', status: 'present' as const },
+        { ...sampleAtt, id: 'a4', sessionId: 's_w2_a', userId: 'st_a2', status: 'late' as const },
+        { ...sampleAtt, id: 'a5', sessionId: 's_w2_a', userId: 'st_b1', status: 'absent' as const },
+        { ...sampleAtt, id: 'a6', sessionId: 's_w0_b', userId: 'st_b1', status: 'excused' as const },
+        // حضور لجلسة غير موجودة — يُتجاهل دائمًا
+        { ...sampleAtt, id: 'a_missing_s', sessionId: 's_does_not_exist', userId: 'st_a1', status: 'present' as const },
+        // حضور لجلسة ذات مجموعة غير موجودة — يُحسب في الكل، ويُستبعد عند تصفية فرع
+        { ...sampleAtt, id: 'a_orphan_b', sessionId: 's_orphan_batch', userId: 'st_a1', status: 'absent' as const },
+        // حضور أقدم من 6 أسابيع — يدخل في المتوسط العام ولا يدخل في trend
+        { ...sampleAtt, id: 'a_old', sessionId: 's_old', userId: 'st_a1', status: 'present' as const },
+      ],
+      certificates: [
+        ...(sampleCert ? [
+          { ...sampleCert, id: 'c_now', issuedAt: now },
+          { ...sampleCert, id: 'c_old', issuedAt: now - 60 * DAY },
+        ] : []),
+      ],
+    };
+
+    // كل الفروع:
+    // 8 صفوف حضور صالحة (a1..a6 + a_orphan_b + a_old): 5 honored (a1,a3,a4,a6,a_old) => Math.round(5/8*100) = 63
+    // trend: [w5=50, w4=0, w3=0, w2=67, w1=0 (orphan absent), w0=100]
+    const allStats = dashboardStats(statsDb);
+    ok(allStats.branchesCount === 2, 'dashboardStats(all): branchesCount = 2', allStats.branchesCount);
+    ok(allStats.activeBatches === 2, 'dashboardStats(all): activeBatches = 2 (active + scheduled)', allStats.activeBatches);
+    ok(allStats.students === 3, 'dashboardStats(all): students = 3', allStats.students);
+    ok(allStats.avgAttendance === 63, 'dashboardStats(all): avgAttendance = 63%', allStats.avgAttendance);
+    ok(allStats.certsMonth === (sampleCert ? 1 : 0), 'dashboardStats(all): certsMonth counts current month only', allStats.certsMonth);
+    ok(
+      JSON.stringify(allStats.trend) === JSON.stringify([50, 0, 0, 67, 0, 100]),
+      'dashboardStats(all): 6-week trend ordering oldest→newest',
+      allStats.trend,
+    );
+
+    // فرع أ فقط:
+    // 6 صفوف (a1..a5 + a_old): 4 honored (a1,a3,a4,a_old) => Math.round(4/6*100) = 67
+    // trend: [50, 0, 0, 67, 0, 0] (duplicate s_w0_b kept first entry which is br_b)
+    const brAStats = dashboardStats(statsDb, 'br_a');
+    ok(brAStats.branchesCount === 1, 'dashboardStats(br_a): branchesCount = 1', brAStats.branchesCount);
+    ok(brAStats.activeBatches === 1, 'dashboardStats(br_a): activeBatches = 1', brAStats.activeBatches);
+    ok(brAStats.students === 2, 'dashboardStats(br_a): students = 2', brAStats.students);
+    ok(brAStats.avgAttendance === 67, 'dashboardStats(br_a): avgAttendance = 67%', brAStats.avgAttendance);
+    ok(
+      JSON.stringify(brAStats.trend) === JSON.stringify([50, 0, 0, 67, 0, 0]),
+      'dashboardStats(br_a): 6-week trend scoped to branch and keeps first duplicate session',
+      brAStats.trend,
+    );
+
+    // فرع ب فقط:
+    // 1 صف (a6): 1 honored => 100%, trend: [0, 0, 0, 0, 0, 100]
+    const brBStats = dashboardStats(statsDb, 'br_b');
+    ok(brBStats.branchesCount === 1 && brBStats.activeBatches === 1 && brBStats.students === 1, 'dashboardStats(br_b): counts accurate', brBStats);
+    ok(brBStats.avgAttendance === 100, 'dashboardStats(br_b): avgAttendance = 100%', brBStats.avgAttendance);
+    ok(JSON.stringify(brBStats.trend) === JSON.stringify([0, 0, 0, 0, 0, 100]), 'dashboardStats(br_b): trend accurate', brBStats.trend);
+
+    // حضور فارغ مع وجود طلاب => avgAttendance = 100
+    const emptyAttWithStudents = dashboardStats({ ...statsDb, attendance: [] });
+    ok(emptyAttWithStudents.avgAttendance === 100, 'dashboardStats(empty att + students): avgAttendance = 100', emptyAttWithStudents.avgAttendance);
+    ok(JSON.stringify(emptyAttWithStudents.trend) === JSON.stringify([0, 0, 0, 0, 0, 0]), 'dashboardStats(empty att): trend all zeros', emptyAttWithStudents.trend);
+
+    // حضور فارغ وبلا طلاب => avgAttendance = 0
+    const emptyAll = dashboardStats({ ...statsDb, attendance: [], profiles: [] });
+    ok(emptyAll.avgAttendance === 0, 'dashboardStats(empty att + no students): avgAttendance = 0', emptyAll.avgAttendance);
+  }
 
   console.log(`\n════ النتيجة: ${passed} ناجح، ${failed} فاشل ════`);
   if (failed > 0) process.exit(1);
