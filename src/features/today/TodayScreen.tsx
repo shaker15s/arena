@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useNavigation } from '@react-navigation/native';
-import { useApp } from '../../data/store';
+import { useAppActions, useAuth, useDb, useSyncStatus } from '../../data/store';
 import {
   attendancePct, courseOf, batchOf, getMyGamification, liveSessionForStudent,
   nearestBadge, nextSessionForUser, pendingFeedbackFor, seatCounts, sessionsOfBatch,
@@ -42,7 +42,10 @@ export function TodayScreen() {
   const { t, lang } = useI18n();
   const { theme, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const { db, user, unreadCount, online, refresh, syncing, toast } = useApp();
+  const { db, unreadCount } = useDb();
+  const { user } = useAuth();
+  const { online, syncing } = useSyncStatus();
+  const { refresh, toast } = useAppActions();
   const navigation = useNavigation<any>();
   const tabs = useTabs();
   const { impactLight } = useHaptics();

@@ -18,7 +18,7 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const SRC = path.join(ROOT, 'src');
 
-const HOOK = /\buse(State|Effect|Memo|Callback|Ref|DeferredValue|Context|Reducer|LayoutEffect|SyncExternalStore|ImperativeHandle|Id|Transition)\(|useWakeLock\(|useTheme\(|useApp\(|useI18n\(|useTabs\(|useHaptics\(|useNavigation\(|useSafeAreaInsets\(|useFocusTrap\(|useRoute\(/;
+const HOOK = /\buse(State|Effect|Memo|Callback|Ref|DeferredValue|Context|Reducer|LayoutEffect|SyncExternalStore|ImperativeHandle|Id|Transition)\(|useWakeLock\(|useTheme\(|useApp\(|useAuth\(|useDb\(|useSyncStatus\(|useToasts\(|useAppActions\(|useI18n\(|useTabs\(|useHaptics\(|useNavigation\(|useSafeAreaInsets\(|useFocusTrap\(|useRoute\(/;
 
 function walk(dir, acc = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

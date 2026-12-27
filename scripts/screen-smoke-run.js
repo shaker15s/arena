@@ -102,26 +102,60 @@ const currentUser = { current: student };
 // حالات فطن الـ14 للتصيير الشامل (تُقرأ من نوع الحالات نفسه)
 db.__mascotStates = ['idle', 'welcome', 'ready', 'attention', 'working', 'success', 'achievement', 'streak_fire', 'alert', 'recovery', 'offline', 'quiet', 'level_up', 'nudge'];
 const toasts = [];
+const fakeActions = {
+  setOnline: () => {},
+  toast: (message, kind) => toasts.push({ message, kind }),
+  dismissToast: () => {},
+  submitOrQueue: async () => ({ status: 'applied' }),
+  flushOfflineQueue: async () => {},
+  refresh: async () => {},
+  signInWithGoogle: async () => ({ ok: true, error: null }),
+  completeProfile: async () => ({ ok: true }),
+  updateProfile: async () => ({ ok: true }),
+  uploadAvatar: async () => null,
+  logout: async () => {},
+  deleteMyAccount: async () => ({ ok: true }),
+  markNotificationsRead: () => {},
+  signOut: async () => {},
+  retrySync: async () => {},
+};
+const fakeAuth = () => ({
+  ready: true,
+  configured: true,
+  user: currentUser.current,
+  identity: null,
+  needsProfile: false,
+  authError: null,
+  loading: false,
+});
+const fakeDb = () => ({
+  db,
+  unreadCount: 0,
+});
+const fakeSyncStatus = () => ({
+  syncing: false,
+  lastSyncAt: Date.now(),
+  syncError: null,
+  online: true,
+  pendingQueueCount: 0,
+});
+const fakeToasts = () => ({
+  toasts,
+});
 const fakeStore = {
   __esModule: true,
   AppProvider: ({ children }) => children,
+  useAuth: fakeAuth,
+  useDb: fakeDb,
+  useSyncStatus: fakeSyncStatus,
+  useToasts: fakeToasts,
+  useAppActions: () => fakeActions,
   useApp: () => ({
-    db,
-    user: currentUser.current,
-    ready: true,
-    loading: false,
-    syncing: false,
-    online: true,
-    lastSyncAt: Date.now(),
-    syncError: null,
-    authError: null,
-    pendingQueueCount: 0,
-    toasts,
-    refresh: async () => {},
-    signInWithGoogle: async () => {},
-    signOut: async () => {},
-    toast: (message, kind) => toasts.push({ message, kind }),
-    retrySync: async () => {},
+    ...fakeAuth(),
+    ...fakeDb(),
+    ...fakeSyncStatus(),
+    ...fakeToasts(),
+    ...fakeActions,
   }),
 };
 

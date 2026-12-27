@@ -15,7 +15,7 @@ import * as Linking from 'expo-linking';
 import { ThemeProvider, useTheme } from '../design/theme';
 import { A11yPreferencesProvider } from '../design/preferences';
 import { I18nProvider } from '../i18n';
-import { AppProvider, useApp } from '../data/store';
+import { AppProvider, useAppActions, useAuth, useDb, useToasts } from '../data/store';
 import { FatenCompanion, MascotProvider } from '../design/mascot';
 import { ErrorBoundary } from '../shared/ErrorBoundary';
 import { installGlobalHandlers, setTelemetrySink } from '../shared/telemetry';
@@ -257,7 +257,8 @@ function ToastItem({
 }
 
 function ToastHost() {
-  const { toasts, dismissToast } = useApp();
+  const { toasts } = useToasts();
+  const { dismissToast } = useAppActions();
   const { t } = useI18n();
   if (toasts.length === 0) return null;
   return (
@@ -305,7 +306,8 @@ function SetupRequired() {
 }
 
 function GlobalBadgeCelebrationHost() {
-  const { db, user } = useApp();
+  const { db } = useDb();
+  const { user } = useAuth();
   const { lang, t } = useI18n();
   const { theme } = useTheme();
   const [activeBadge, setActiveBadge] = useState<Badge | null>(null);
@@ -349,7 +351,7 @@ function GlobalBadgeCelebrationHost() {
 }
 
 function Shell() {
-  const { ready } = useApp();
+  const { ready } = useAuth();
   const { theme, isDark } = useTheme();
   const reveal = useRef(new Animated.Value(0)).current;
   const [fontsLoaded] = useFonts({

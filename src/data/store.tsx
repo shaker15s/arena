@@ -24,7 +24,7 @@ import { runCommandOnServer } from './actions';
 import { clearCommands, loadCommands, markApplied, markFailed, pruneCommands, pushOfflineCommand } from '../shared/offline';
 const CACHE_KEY = 'masar.cache.v2';
 
-interface Toast {
+export interface Toast {
   id: number;
   message: string;
   kind: 'info' | 'success' | 'error' | 'warn';
@@ -38,11 +38,10 @@ export interface ProfileDraft {
   gender: 'm' | 'f';
 }
 
-interface AppCtx {
+export interface AuthCtx {
   ready: boolean;
   /** إعدادات Supabase موجودة؟ بدونها التطبيق لا يعمل (ولا يعرض بيانات وهمية) */
   configured: boolean;
-  db: Db;
   user: Profile | null;
   /** هوية Google للمستخدم الحالي قبل/بعد إكمال البيانات */
   identity: GoogleIdentity | null;
@@ -51,17 +50,31 @@ interface AppCtx {
   /** آخر خطأ من رجوع OAuth على الويب (راجع بلا جلسة) — يُعرض في شاشة الدخول */
   authError: string | null;
   loading: boolean;
+}
+
+export interface DbCtx {
+  db: Db;
+  unreadCount: number;
+}
+
+export interface SyncStatusCtx {
   syncing: boolean;
   lastSyncAt: number | null;
   syncError: string | null;
   online: boolean;
-  setOnline: (v: boolean) => void;
+  pendingQueueCount: number;
+}
+
+export interface ToastsCtx {
   toasts: Toast[];
+}
+
+export interface AppActionsCtx {
+  setOnline: (v: boolean) => void;
   toast: (message: string, kind?: Toast['kind']) => void;
   dismissToast: (id: number) => void;
   /** كتابة قابلة للتأجيل: فورية أونلاين، مؤجلة أوفلاين وتُعاد تلقائيًا */
   submitOrQueue: (command: string, payload: Record<string, unknown>) => Promise<{ status: 'applied' | 'queued'; error?: string }>;
-  pendingQueueCount: number;
   flushOfflineQueue: () => Promise<void>;
   refresh: () => Promise<void>;
   signInWithGoogle: () => Promise<{ ok: boolean; error: string | null }>;
@@ -70,11 +83,16 @@ interface AppCtx {
   uploadAvatar: (uri: string) => Promise<string | null>;
   logout: () => Promise<void>;
   deleteMyAccount: (confirm: string) => Promise<{ ok: boolean; error?: string }>;
-  unreadCount: number;
   markNotificationsRead: () => void;
 }
 
-const Ctx = createContext<AppCtx | null>(null);
+export type AppCtx = AuthCtx & DbCtx & SyncStatusCtx & ToastsCtx & AppActionsCtx;
+
+const AuthContext = createContext<AuthCtx | null>(null);
+const DbContext = createContext<DbCtx | null>(null);
+const SyncStatusContext = createContext<SyncStatusCtx | null>(null);
+const ToastsContext = createContext<ToastsCtx | null>(null);
+const AppActionsContext = createContext<AppActionsCtx | null>(null);
 
 // ───────────────────────── كاش محلي ─────────────────────────
 // الكاش مربوط بهوية المستخدم (owner) — على جهاز مشترك لا تُعرض بيانات
@@ -145,7 +163,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
-  const [online, setOnline] = useState(true);
+  const [online, setOnlineState] = useState(true);
   const [pendingQueueCount, setPendingQueueCount] = useState(0);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const toastSeq = useRef(0);
@@ -153,8 +171,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshQueued = useRef(false);
   const dbRef = useRef(db);
   dbRef.current = db;
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
+  const profileIdRef = useRef(profileId);
+  profileIdRef.current = profileId;
   const syncMetaRef = useRef<{ lastSyncAt: number | null; syncError: string | null }>({ lastSyncAt: null, syncError: null });
   syncMetaRef.current = { lastSyncAt, syncError };
+
+  const setOnline = useCallback((v: boolean) => {
+    onlineRef.current = v;
+    setOnlineState(v);
+  }, []);
 
   const syncPendingQueueCount = useCallback(async () => {
     try {
@@ -225,7 +254,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
    */
   const flushInFlight = useRef(false);
   const flushOfflineQueue = useCallback(async () => {
-    if (!SUPABASE_ENABLED || !identity || flushInFlight.current) return;
+    if (!SUPABASE_ENABLED || !identityRef.current || flushInFlight.current) return;
     flushInFlight.current = true;
     try {
       await pruneCommands();
@@ -258,7 +287,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       flushInFlight.current = false;
     }
-  }, [identity, refresh, syncPendingQueueCount]);
+  }, [refresh, syncPendingQueueCount]);
 
   /**
    * كتابة قابلة للتأجيل: أونلاين تُنفَّذ فورًا عبر run_command، وأوفلاين تُسجَّل
@@ -269,7 +298,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     payload: Record<string, unknown>,
   ): Promise<{ status: 'applied' | 'queued'; error?: string }> => {
     const cmd = await pushOfflineCommand(command, payload);
-    if (!online || !SUPABASE_ENABLED) {
+    if (!onlineRef.current || !SUPABASE_ENABLED) {
       await syncPendingQueueCount();
       return { status: 'queued' };
     }
@@ -292,7 +321,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await syncPendingQueueCount();
       return { status: 'queued' };
     }
-  }, [online, refresh, syncPendingQueueCount]);
+  }, [refresh, setOnline, syncPendingQueueCount]);
 
   /** يربط جلسة Supabase بالبروفايل المحلي */
   const applySession = useCallback(async (session: Session | null) => {
@@ -506,32 +535,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
 
   const uploadAvatar = useCallback(async (uri: string) => {
-    if (!identity) return null;
-    const { url, error } = await sbUploadAvatar(identity.authUserId, uri);
+    const currentIdentity = identityRef.current;
+    if (!currentIdentity) return null;
+    const { url, error } = await sbUploadAvatar(currentIdentity.authUserId, uri);
     if (error) {
       toast(error, 'error');
       return null;
     }
     return url;
-  }, [identity, toast]);
+  }, [toast]);
 
   /** إنشاء البروفايل بعد الدخول بجوجل — رقم الموبايل مطلوب */
   const completeProfile = useCallback(async (draft: ProfileDraft) => {
-    if (!identity) return { ok: false, error: 'no-session' };
+    if (!identityRef.current) return { ok: false, error: 'no-session' };
     try {
       const result = await completeMyProfile(draft);
+      profileIdRef.current = result.profile_id;
       setProfileId(result.profile_id);
       await refresh();
       return { ok: true };
     } catch (error) {
       return { ok: false, error: (error as Error).message };
     }
-  }, [identity, refresh]);
+  }, [refresh]);
 
   /** تعديل البيانات الشخصية لاحقًا عبر RPC منفصلة عن صلاحيات الدور والحالة. */
   const updateProfile = useCallback(async (patch: Partial<ProfileDraft>) => {
-    if (!profileId) return { ok: false, error: 'no-profile' };
-    const current = db.profiles.find((profile) => profile.id === profileId);
+    const currentProfileId = profileIdRef.current;
+    if (!currentProfileId) return { ok: false, error: 'no-profile' };
+    const current = dbRef.current.profiles.find((profile) => profile.id === currentProfileId);
     if (!current) return { ok: false, error: 'profile-not-loaded' };
     try {
       await updateMyProfile({
@@ -544,10 +576,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { ok: false, error: (error as Error).message };
     }
-  }, [db.profiles, profileId, refresh]);
+  }, [refresh]);
 
   const logout = useCallback(async () => {
     await sbSignOut();
+    profileIdRef.current = null;
+    identityRef.current = null;
     setProfileId(null);
     setIdentity(null);
     cacheOwner = null;
@@ -561,10 +595,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   /** حذف الحساب على الخادم ثم إنهاء الجلسة محليًا. */
   const deleteAccount = useCallback(async (confirm: string): Promise<{ ok: boolean; error?: string }> => {
-    if (!identity) return { ok: false, error: 'no-session' };
+    if (!identityRef.current) return { ok: false, error: 'no-session' };
     try {
       await deleteMyAccount(confirm);
       // Auth row removed server-side -> session is invalidated.
+      profileIdRef.current = null;
+      identityRef.current = null;
       setProfileId(null);
       setIdentity(null);
       cacheOwner = null;
@@ -577,7 +613,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       return { ok: false, error: (error as Error).message };
     }
-  }, [identity]);
+  }, []);
 
   const unreadCount = useMemo(() => {
     if (!profileId) return 0;
@@ -585,8 +621,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [db.notifications, profileId]);
 
   const markNotificationsRead = useCallback(() => {
-    if (!profileId) return;
-    const hasUnread = dbRef.current.notifications.some((n) => n.userId === profileId && !n.read);
+    const currentProfileId = profileIdRef.current;
+    if (!currentProfileId) return;
+    const hasUnread = dbRef.current.notifications.some((n) => n.userId === currentProfileId && !n.read);
     if (!hasUnread) return;
     // تحديث متفائل محلي، والكتابة الفعلية عبر RPC خادمية (0014) لأن upsert
     // المباشر على notifications ترفضه RLS. أوفلاين: يدخل الطابور ويُعاد تلقائيًا.
@@ -596,13 +633,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const next = {
       ...current,
       notifications: current.notifications.map((n) =>
-        n.userId === profileId && !n.read ? { ...n, read: true } : n),
+        n.userId === currentProfileId && !n.read ? { ...n, read: true } : n),
     };
     dbRef.current = next;
     setDb(next);
     writeCache(next);
     if (SUPABASE_ENABLED) void submitOrQueue('mark_notifications_read', {});
-  }, [profileId, submitOrQueue]);
+  }, [submitOrQueue]);
 
   const user = useMemo(
     () => db.profiles.find((p) => p.id === profileId) ?? null,
@@ -611,24 +648,85 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const needsProfile = !loading && Boolean(identity) && (!user || (user.status !== 'disabled' && !user.phone));
 
-  const value = useMemo<AppCtx>(() => ({
-    ready, configured: SUPABASE_ENABLED, db, user, identity, needsProfile, authError, loading, syncing,
-    lastSyncAt, syncError, online, setOnline, toasts, toast, dismissToast, submitOrQueue,
-    pendingQueueCount, flushOfflineQueue, refresh,
+  const authValue = useMemo<AuthCtx>(() => ({
+    ready, configured: SUPABASE_ENABLED, user, identity, needsProfile, authError, loading,
+  }), [ready, user, identity, needsProfile, authError, loading]);
+
+  const dbValue = useMemo<DbCtx>(() => ({
+    db, unreadCount,
+  }), [db, unreadCount]);
+
+  const syncValue = useMemo<SyncStatusCtx>(() => ({
+    syncing, lastSyncAt, syncError, online, pendingQueueCount,
+  }), [syncing, lastSyncAt, syncError, online, pendingQueueCount]);
+
+  const toastsValue = useMemo<ToastsCtx>(() => ({
+    toasts,
+  }), [toasts]);
+
+  const actionsValue = useMemo<AppActionsCtx>(() => ({
+    setOnline, toast, dismissToast, submitOrQueue, flushOfflineQueue, refresh,
     signInWithGoogle, completeProfile, updateProfile, uploadAvatar, logout,
-    deleteMyAccount: deleteAccount, unreadCount, markNotificationsRead,
+    deleteMyAccount: deleteAccount, markNotificationsRead,
   }), [
-    ready, db, user, identity, needsProfile, authError, loading, syncing, lastSyncAt, syncError, online,
-    toasts, toast, dismissToast, submitOrQueue, pendingQueueCount, flushOfflineQueue, refresh,
-    signInWithGoogle, completeProfile, updateProfile,
-    uploadAvatar, logout, deleteAccount, unreadCount, markNotificationsRead,
+    setOnline, toast, dismissToast, submitOrQueue, flushOfflineQueue, refresh,
+    signInWithGoogle, completeProfile, updateProfile, uploadAvatar, logout,
+    deleteAccount, markNotificationsRead,
   ]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  return (
+    <AppActionsContext.Provider value={actionsValue}>
+      <AuthContext.Provider value={authValue}>
+        <DbContext.Provider value={dbValue}>
+          <SyncStatusContext.Provider value={syncValue}>
+            <ToastsContext.Provider value={toastsValue}>
+              {children}
+            </ToastsContext.Provider>
+          </SyncStatusContext.Provider>
+        </DbContext.Provider>
+      </AuthContext.Provider>
+    </AppActionsContext.Provider>
+  );
+}
+
+export function useAuth(): AuthCtx {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth outside provider');
+  return ctx;
+}
+
+export function useDb(): DbCtx {
+  const ctx = useContext(DbContext);
+  if (!ctx) throw new Error('useDb outside provider');
+  return ctx;
+}
+
+export function useSyncStatus(): SyncStatusCtx {
+  const ctx = useContext(SyncStatusContext);
+  if (!ctx) throw new Error('useSyncStatus outside provider');
+  return ctx;
+}
+
+export function useToasts(): ToastsCtx {
+  const ctx = useContext(ToastsContext);
+  if (!ctx) throw new Error('useToasts outside provider');
+  return ctx;
+}
+
+export function useAppActions(): AppActionsCtx {
+  const ctx = useContext(AppActionsContext);
+  if (!ctx) throw new Error('useAppActions outside provider');
+  return ctx;
 }
 
 export function useApp(): AppCtx {
-  const ctx = useContext(Ctx);
-  if (!ctx) throw new Error('useApp outside provider');
-  return ctx;
+  const auth = useAuth();
+  const dbCtx = useDb();
+  const sync = useSyncStatus();
+  const toastsCtx = useToasts();
+  const actions = useAppActions();
+  return useMemo<AppCtx>(
+    () => ({ ...auth, ...dbCtx, ...sync, ...toastsCtx, ...actions }),
+    [auth, dbCtx, sync, toastsCtx, actions],
+  );
 }

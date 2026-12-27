@@ -6,7 +6,7 @@ import { FlatList, Platform, RefreshControl, ScrollView, Share, View } from 'rea
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useApp } from '../../data/store';
+import { useApp, useAppActions, useAuth, useDb, useSyncStatus } from '../../data/store';
 import {
   balanceOf, badgeBoard, getWeeklyLeague, levelOf, nearestBadge, profileOf,
   risingStars, gamifGet, courseStreak,
@@ -155,7 +155,10 @@ export function WalletScreen({ navigation }: any) {
 export function LeagueScreen({ navigation }: any) {
   const { t, lang } = useI18n();
   const { theme } = useTheme();
-  const { db, user, toast, refresh, syncing } = useApp();
+  const { db } = useDb();
+  const { user } = useAuth();
+  const { syncing } = useSyncStatus();
+  const { toast, refresh } = useAppActions();
   const [board, setBoard] = useState<'league' | 'rising' | 'alltime'>('league');
 
   // الهوك قبل الإرجاع المبكر و`user?.id` داخل الحساب (إصلاح خطأ ترتيب كامن).
@@ -377,17 +380,28 @@ export function LeagueScreen({ navigation }: any) {
 export function AchievementsScreen({ navigation }: any) {
   const { t, lang } = useI18n();
   const { theme } = useTheme();
-  const { db, user, toast, refresh, syncing } = useApp();
+  const { db } = useDb();
+  const { user } = useAuth();
+  const { syncing } = useSyncStatus();
+  const { toast, refresh } = useAppActions();
   const [rarityFilter, setRarityFilter] = useState<'all' | BadgeRarity>('all');
   const [selectedBadge, setSelectedBadge] = useState<any | null>(null);
+  // `badgeBoard` ترتّب: المكتسبة أولًا ثم الأقرب للكسب — أحسن من ترتيب عشوائي.
+  const board = useMemo(
+    () => (user ? badgeBoard(db, user.id) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      db.userBadges, db.badges, db.gamification, db.attendance, db.certificates,
+      db.ratings, db.sessionFeedback, db.enrollments, db.sessions, db.profiles,
+      db.pointEvents, db.rules, user?.id,
+    ],
+  );
   if (!user) return null;
 
   const rarityColor = (r: BadgeRarity) =>
     r === 'legendary' ? theme.rarityLegendary : r === 'epic' ? theme.rarityEpic : r === 'rare' ? theme.rarityRare : theme.rarityCommon;
   const rarityLabel = (r: BadgeRarity) => t(`achievements.rarity.${r}` as any);
 
-  // `badgeBoard` ترتّب: المكتسبة أولًا ثم الأقرب للكسب — أحسن من ترتيب عشوائي.
-  const board = badgeBoard(db, user.id);
   const detailOf = (code: string) => board.find((row) => row.badge.code === code)!.detail;
   const badges = board
     .map((row) => row.badge)
