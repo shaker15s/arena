@@ -68,7 +68,7 @@ export function CoursesScreen({ navigation }: any) {
         sessionsCount: Math.max(1, parseInt(sessionsCount, 10) || 8),
         color: palette[db.courses.length % palette.length],
       });
-      await refresh();
+      await refresh(['courses']);
       setCreating(false);
       setTitle(''); setDesc(''); setTopics('');
       toast(t('common.done') + ' ✓', 'success');

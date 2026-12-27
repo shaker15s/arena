@@ -64,7 +64,7 @@ export function CourseBuildTab({ db, course, sessions, canEdit }: Props) {
     setBusy(true);
     try {
       await action();
-      await refresh();
+      await refresh(['courses', 'sessions']);
       toast(label, 'success');
     } catch (error) {
       toast((error as Error).message, 'error');
@@ -385,7 +385,7 @@ function SessionContentSheet({
         summary: summary.trim().slice(0, 4000),
         resources: db.sessionContent.find((c) => c.sessionId === session.id)?.resources ?? [],
       });
-      await refresh();
+      await refresh(['courses']);
       toast(t('build.contentSaved'), 'success');
       onSaved();
     } catch (error) {

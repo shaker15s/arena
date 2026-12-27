@@ -45,7 +45,7 @@ export function RescheduleSessionSheet({
         startsAt: targetDate.getTime(),
         reason: reason.trim() || undefined,
       });
-      await refresh();
+      await refresh(['sessions']);
       toast(t('management.rescheduleOk'), 'success');
       onClose();
     } catch (e) {
@@ -89,7 +89,7 @@ export function CancelSessionSheet({
         sessionId: session.id,
         reason: reason.trim() || t('destroy.reason'),
       });
-      await refresh();
+      await refresh(['sessions']);
       toast(t('common.done'), 'success');
       onClose();
     } catch (e) {
@@ -136,7 +136,7 @@ export function CancelBatchSheet({
         batchId,
         reason: reason.trim() || t('destroy.reason'),
       });
-      await refresh();
+      await refresh(['batches', 'sessions']);
       toast(t('common.done'), 'success');
       onClose();
     } catch (e) {
@@ -192,7 +192,7 @@ export function AssignCourseRoleSheet({
         userId: selectedUserId,
         role: selectedRole,
       });
-      await refresh();
+      await refresh(['courses']);
       toast(t('management.assignOk'), 'success');
       onClose();
     } catch (e) {
@@ -308,7 +308,7 @@ export function EditCourseSheet({
         sessionsCount: parseInt(sessionsCount, 10) || course.sessionsCount,
         topics: topics.split('\n').map((x: string) => x.trim()).filter(Boolean),
       });
-      await refresh();
+      await refresh(['courses']);
       toast(t('management.courseUpdated'), 'success');
       onClose();
     } catch (err) {

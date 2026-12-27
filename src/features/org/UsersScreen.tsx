@@ -43,7 +43,7 @@ export function UsersScreen() {
   const changeAccess = async (profileId: string, patch: { role?: Role; status?: 'active' | 'disabled'; branchId?: string | null }) => {
     try {
       await updateUserAccess(profileId, patch);
-      await refresh();
+      await refresh(['profiles']);
       toast(patch.role ? t('users.roleChanged') : patch.branchId !== undefined ? t('users.branchUpdated') : t('users.statusChanged'), 'success');
     } catch (error) {
       toast((error as Error).message, 'error');
@@ -61,7 +61,7 @@ export function UsersScreen() {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['profiles', 'core'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />

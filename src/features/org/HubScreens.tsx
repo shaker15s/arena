@@ -157,7 +157,7 @@ function AnalyticsPanel() {
           </Card>
           <Row gap={spacing.s2}>
             <View style={{ flex: 1 }}>
-              <Btn title={t('common.refresh')} variant="ghost" icon="refresh" onPress={() => { void refresh(); void load(); }} loading={syncing} full />
+              <Btn title={t('common.refresh')} variant="ghost" icon="refresh" onPress={() => { void refresh(['profiles', 'courses', 'batches', 'sessions', 'attendance', 'certificates', 'admin']); void load(); }} loading={syncing} full />
             </View>
             <View style={{ flex: 1 }}>
               <Btn
@@ -243,7 +243,7 @@ function RulesStudio() {
     setSaving(true);
     try {
       await updateGamificationRule(editing.key, value);
-      await refresh();
+      await refresh(['core']);
       toast(t('studio.saved'), 'success');
       setEditing(null);
       setImpact(null);
@@ -354,7 +354,7 @@ function BadgeStudio() {
                     onChange={async (v) => {
                       try {
                         await setBadgeActive(badge.code, v);
-                        await refresh();
+                        await refresh(['gamification']);
                         toast(t('common.done') + ' ✓', 'success');
                       } catch (error) {
                         toast((error as Error).message, 'error');
@@ -566,7 +566,7 @@ export function IssueCertificatesScreen({ navigation }: any) {
     setIssuing(true);
     try {
       const issued = await issueBatchCertificates(batchId);
-      await refresh();
+      await refresh(['certificates']);
       setCelebrate(issued);
       toast(t('issue.issuedSnack', { x: issued }), 'success');
     } catch (error) {

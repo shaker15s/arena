@@ -141,7 +141,7 @@ export function DashboardScreen({ navigation: propNav }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['profiles', 'courses', 'batches', 'sessions', 'attendance', 'excuses', 'certificates', 'admin'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />

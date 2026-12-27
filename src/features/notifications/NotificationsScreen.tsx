@@ -313,7 +313,7 @@ export function NotificationsScreen({ navigation }: any) {
         refreshControl={
           <RefreshControl
             refreshing={syncing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void refresh(['notifications'])}
             tintColor={theme.brand}
             colors={[theme.brand]}
           />

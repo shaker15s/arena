@@ -112,7 +112,7 @@ export function LiveSessionScreen() {
     setStarting(true);
     try {
       await startTrainingSession(batchId);
-      await refresh();
+      await refresh(['sessions']);
       toast(t('common.liveStatus'), 'success');
     } catch (error) {
       toast((error as Error).message, 'error');
@@ -128,7 +128,7 @@ export function LiveSessionScreen() {
     const closingLiveSession = myLive;
     try {
       const summary = await closeTrainingSession(myLive.id, reportData);
-      await refresh();
+      await refresh(['sessions', 'attendance']);
       setReportStep(false);
       setEndConfirm(false);
       setClosedSummary({ present: summary.present + summary.late, absent: summary.absent, total: summary.total });
@@ -626,7 +626,7 @@ export function DetailedSessionReportSheet({
               try {
                 const res = await notifySessionAbsentees(data.session.id);
                 toast(t('sess.absenteesNotified', { x: res.notified }), 'success');
-                await refresh();
+                await refresh(['notifications']);
               } catch (e) {
                 toast((e as Error).message, 'error');
               } finally {
@@ -745,7 +745,7 @@ function ManualMarkSheet({ visible, onClose, session }: { visible: boolean; onCl
     setSending(true);
     try {
       await manualMarkAttendance({ sessionId: session.id, userId: selected, status, reason: reason.trim() });
-      await refresh();
+      await refresh(['attendance', 'points']);
       toast(t('manual.done'), 'success');
       setSelected(null);
       setReason('');

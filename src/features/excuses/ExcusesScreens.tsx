@@ -71,7 +71,7 @@ export function ExcusesScreen({ navigation }: any) {
       if (result.status === 'queued') {
         toast(t('excuses.queuedOffline'), 'info');
       } else {
-        await refresh();
+        await refresh(['excuses']);
         toast(t('excuses.submitted'), 'success');
       }
       setTab('list');
@@ -227,7 +227,7 @@ export function ExcusesInboxScreen({ navigation }: any = {}) {
     setReviewingId(id);
     try {
       await reviewExcuse({ excuseId: id, decision, note });
-      await refresh();
+      await refresh(['excuses', 'attendance']);
       toast(decision === 'accepted' ? t('inbox.acceptedSnack') : t('inbox.rejectedSnack'), decision === 'accepted' ? 'success' : 'warn');
       setRejectId(null);
       setRejectNote('');

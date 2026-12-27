@@ -229,7 +229,7 @@ export function ScannerScreen({ navigation }: any) {
       const pos = await getDevicePosition();
       const result = await checkInWithToken(payload.trim(), pos?.lat, pos?.lng);
       interpret(result);
-      if (result.kind === 'ok' || result.kind === 'already') await refresh();
+      if (result.kind === 'ok' || result.kind === 'already') await refresh(['attendance', 'points']);
       else resetTimerRef.current = setTimeout(() => setScanned(false), 1200);
     } catch (e) {
       // رسالة الشبكة مترجمة، وباقي التصنيفات يبقى كما أعاده الخادم (بحث/صلاحية).

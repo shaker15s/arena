@@ -31,7 +31,7 @@ export function JoinBatchScreen({ route, navigation }: any) {
     try {
       const result = await joinBatchByCode(code);
       setJoined(result.status);
-      await refresh();
+      await refresh(['batches']);
       toast(result.status === 'waitlist' ? t('joinCode.waitlist') : t('joinCode.joined'), result.status === 'waitlist' ? 'warn' : 'success');
     } catch {
       toast(t('joinCode.invalid'), 'error');
