@@ -86,10 +86,12 @@ export function JellyButton({
     variant === 'purple'
       ? ['#9333EA', '#7928CA']
       : variant === 'success'
-      ? [theme.teal, theme.success]
+      ? [theme.actionSuccess, theme.actionSuccess]
       : variant === 'gold'
       ? ['#F59E0B', '#D97706']
-      : [theme.brandGradientFrom, theme.brandGradientTo];
+      : [theme.actionPrimary, theme.brandDark];
+
+  const textColor = variant === 'success' ? theme.onSuccess : theme.onBrand;
 
   const shadowColor =
     variant === 'purple'
@@ -144,15 +146,15 @@ export function JellyButton({
 
           {loading ? (
             <View style={styles.contentRow}>
-              <Spinner color="#FFFFFF" />
-              <Txt variant="bodyMed" color="#FFFFFF" bold>
+              <Spinner color={textColor} />
+              <Txt variant="bodyMed" color={textColor} bold>
                 {title}
               </Txt>
             </View>
           ) : (
             <View style={styles.contentRow}>
-              {icon && <Icon name={icon} size={size === 'lg' ? 20 : 18} color="#FFFFFF" />}
-              <Txt variant="bodyMed" color="#FFFFFF" bold style={{ fontSize: size === 'lg' ? 16 : 15 }}>
+              {icon && <Icon name={icon} size={size === 'lg' ? 20 : 18} color={textColor} />}
+              <Txt variant="bodyMed" color={textColor} bold style={{ fontSize: size === 'lg' ? 16 : 15 }}>
                 {title}
               </Txt>
             </View>
@@ -385,7 +387,7 @@ export function SuccessWaveAlert({
       </View>
 
       <View style={{ flex: 1, gap: spacing.s1 }}>
-        <Txt variant="bodyMed" color={theme.success} bold>
+        <Txt variant="bodyMed" color={theme.textSuccess} bold>
           {title}
         </Txt>
         <Txt variant="caption" color={theme.textSecondary}>
@@ -398,7 +400,7 @@ export function SuccessWaveAlert({
             onPress={onAction}
             style={{ marginTop: 6 }}
           >
-            <Txt variant="micro" color={theme.brand} bold>
+            <Txt variant="micro" color={theme.brandText} bold>
               {actionText} ←
             </Txt>
           </Pressable>

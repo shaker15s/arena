@@ -350,7 +350,7 @@ export function FatenCompanion() {
             a11yLabel={t('a11y.mascotImage')}
           />
           <View style={styles.companionTextBlock}>
-            <Txt variant="micro" bold color={theme.brand}>
+            <Txt variant="micro" bold color={theme.brandText}>
               {t('faten.says')}
             </Txt>
             <Txt variant="caption" color={isDark ? '#F1F5F9' : '#1E293B'}>

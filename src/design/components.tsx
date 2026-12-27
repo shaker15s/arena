@@ -500,7 +500,7 @@ export function Chip({ label, active, onPress, icon }: {
         flexDirection: 'row', alignItems: 'center',
         gap: componentTokens.chip.gap,
         minHeight: componentTokens.chip.minHeight,
-        backgroundColor: active ? theme.brand : theme.fill,
+        backgroundColor: active ? theme.actionPrimary : theme.fill,
         borderRadius: radii.full,
         paddingHorizontal: componentTokens.chip.paddingHorizontal,
         paddingVertical: componentTokens.chip.paddingVertical,
@@ -850,7 +850,7 @@ export function Input({
           accessibilityLiveRegion="polite"
           {...(Platform.OS === 'web' ? ({ id: errorId, role: 'alert' } as unknown as object) : {})}
         >
-          <Txt variant="micro" color={theme.danger} style={{ marginTop: 4 }}>{error}</Txt>
+          <Txt variant="micro" color={theme.textDanger} style={{ marginTop: 4 }}>{error}</Txt>
         </View>
       ) : null}
     </View>
@@ -1390,7 +1390,7 @@ export function ListRow({ icon, iconBg, title, subtitle, onPress, right, danger,
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0, justifyContent: 'center' }}>
-        <Txt variant="bodyMed" color={danger ? theme.danger : undefined} numberOfLines={1} shrink>{title}</Txt>
+        <Txt variant="bodyMed" color={danger ? theme.textDanger : undefined} numberOfLines={1} shrink>{title}</Txt>
         {subtitle ? <Txt variant="caption" color={theme.textSecondary} numberOfLines={1} shrink>{subtitle}</Txt> : null}
       </View>
       {right ? <View style={{ flexShrink: 0 }}>{right}</View> : (onPress ? <BackIcon color={theme.textMuted} /> : null)}
@@ -1595,7 +1595,7 @@ export function OfflineQueueBanner({
           size={16}
           color={online ? theme.brand : theme.warn}
         />
-        <Txt variant="caption" color={online ? theme.brand : theme.warn} style={{ flex: 1 }}>
+        <Txt variant="caption" color={online ? theme.brandText : theme.textWarn} style={{ flex: 1 }}>
           {pendingCount > 0
             ? t('offline.pendingBanner', { count: pendingCount })
             : t('common.offlineBanner')}
@@ -1610,10 +1610,10 @@ export function OfflineQueueBanner({
             paddingHorizontal: 10,
             paddingVertical: 6,
             borderRadius: radii.sm,
-            backgroundColor: theme.brand,
+            backgroundColor: theme.actionPrimary,
           }}
         >
-          <Txt variant="micro" color="#FFFFFF">{t('offline.syncNow')}</Txt>
+          <Txt variant="micro" color={theme.onBrand}>{t('offline.syncNow')}</Txt>
         </Pressable>
       ) : null}
     </View>

@@ -169,7 +169,7 @@ export function CelebrationModal({
               opacity: flyAnim,
               transform: [{ translateY: flyAnim.interpolate({ inputRange: [0, 1], outputRange: [-30, 0] }) }, { scale: flyAnim.interpolate({ inputRange: [0, 1], outputRange: [1.4, 1] }) }],
             }}>
-              <Txt variant="h3" color={theme.brand}>+{points}</Txt>
+              <Txt variant="h3" color={theme.brandText}>+{points}</Txt>
             </Animated.View>
           ) : null}
           {streakSafe ? (

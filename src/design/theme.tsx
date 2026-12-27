@@ -88,6 +88,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.style.colorScheme = themeName === 'light' ? 'light' : 'dark';
     document.documentElement.style.backgroundColor = themes[themeName].bg;
     document.documentElement.style.setProperty('--masar-surface-solid', themes[themeName].card);
+    document.documentElement.style.setProperty('--masar-focus', themes[themeName].focusRing);
     document.documentElement.setAttribute('data-theme', themeName);
     document.body.style.backgroundColor = themes[themeName].bg;
   }, [themeName]);
