@@ -221,7 +221,11 @@ export function SettingsScreen({ navigation }: any) {
                 <Txt variant="bodyMed">{t('settings.reduceMotion')}</Txt>
                 <Txt variant="micro" color={theme.textMuted}>{t('settings.reduceMotionHint')}</Txt>
               </View>
-              <CustomSwitch value={reduceMotion} onChange={() => setPrefs({ reduceMotion: !reduceMotion })} />
+              <CustomSwitch
+                value={reduceMotion}
+                onChange={() => setPrefs({ reduceMotion: !reduceMotion })}
+                accessibilityLabel={t('settings.reduceMotion')}
+              />
             </Row>
 
             <View style={{ height: 12 }} />
@@ -248,7 +252,11 @@ export function SettingsScreen({ navigation }: any) {
                 <Txt variant="bodyMed">{t('settings.highContrast')}</Txt>
                 <Txt variant="micro" color={theme.textMuted}>{t('settings.highContrastHint')}</Txt>
               </View>
-              <CustomSwitch value={highContrast} onChange={() => setPrefs({ highContrast: !highContrast })} />
+              <CustomSwitch
+                value={highContrast}
+                onChange={() => setPrefs({ highContrast: !highContrast })}
+                accessibilityLabel={t('settings.highContrast')}
+              />
             </Row>
 
             <View style={{ height: 12 }} />

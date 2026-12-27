@@ -28,6 +28,9 @@ jobs:
       - name: TypeScript strict (zero errors)
         run: npm run typecheck
 
+      - name: Static accessibility gate (A11y)
+        run: npm run a11y
+
       - name: i18n key parity (ar ↔ en)
         run: npm run parity
 

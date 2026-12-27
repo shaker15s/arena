@@ -1168,6 +1168,8 @@ export const ar = {
   'a11y.mascotImage': 'فطن — تميمة مسار',
   'a11y.torch': 'إضاءة الفلاش',
   'a11y.emergencyCode': 'إدخال كود الطوارئ المكوّن من 6 أرقام',
+  'a11y.emergencyCodeHint': 'أدخل الأرقام الستة المعروضة على شاشة المدرب لتسجيل حضورك',
+  'a11y.sessionCompleteDialog': 'احتفالية إتمام تسجيل الحضور',
   'a11y.skipToContent': 'تخطَّ إلى المحتوى',
   'a11y.insightDismiss': 'إغلاق التنبيه',
   'a11y.insightAction': 'تنفيذ إجراء التنبيه',

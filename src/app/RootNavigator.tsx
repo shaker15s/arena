@@ -155,11 +155,11 @@ function TabButton({ tab, active, badge, onPress, index, total }: {
   }, [active, progress]);
   return (
     <Pressable
-      accessibilityRole="tab"
+      accessibilityRole="button"
       accessibilityLabel={tab.label}
       accessibilityState={{ selected: active }}
       {...(Platform.OS === 'web'
-        ? ({ 'aria-posinset': index + 1, 'aria-setsize': total } as unknown as object)
+        ? ({ 'aria-current': active ? 'page' : undefined } as unknown as object)
         : {})}
       onPress={() => { impactLight(); onPress(); }}
       style={({ pressed }) => ([
@@ -264,10 +264,6 @@ function AppleTabBar({ tabs, active, onSelect, fab, badges }: {
           }
         }
       }}
-      // A11Y-05: معلم تنقّل حقيقي على الويب (قارئ الشاشة يقفز إليه بـ D/N في NVDA).
-      {...(Platform.OS === 'web'
-        ? ({ role: 'navigation', 'aria-label': t('a11y.mainNav') } as unknown as object)
-        : {})}
       style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: Math.max(insets.bottom, 8) }}
     >
       <View style={{
@@ -277,7 +273,14 @@ function AppleTabBar({ tabs, active, onSelect, fab, badges }: {
         shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 16,
       }}>
         <GlassSurface radius={26} style={{ minHeight: 68 }}>
-          <View accessibilityRole="tablist" style={{ flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingHorizontal: 4, paddingVertical: 6 }}>
+          <View
+            accessibilityRole={'navigation' as any}
+            accessibilityLabel={t('a11y.mainNav')}
+            {...(Platform.OS === 'web'
+              ? ({ role: 'navigation', 'aria-label': t('a11y.mainNav') } as unknown as object)
+              : {})}
+            style={{ flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingHorizontal: 4, paddingVertical: 6 }}
+          >
             {tabs.map((tab, index) => {
               const showFabHere = fab && index === Math.floor(tabs.length / 2);
               return (

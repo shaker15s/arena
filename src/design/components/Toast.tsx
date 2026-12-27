@@ -6,6 +6,7 @@
 import React, { useEffect, useRef } from 'react';
 import {
   Animated,
+  Platform,
   StyleProp,
   StyleSheet,
   View,
@@ -121,9 +122,17 @@ export function Toast({
   if (!visible) return null;
 
   const currentTheme = TOAST_THEMES[type];
+  const isError = type === 'error';
+  const liveRole = isError ? 'alert' : 'status';
+  const liveRegion = isError ? 'assertive' : 'polite';
 
   return (
     <Animated.View
+      accessibilityRole={liveRole as any}
+      accessibilityLiveRegion={liveRegion}
+      {...(Platform.OS === 'web'
+        ? ({ role: liveRole, 'aria-live': liveRegion, 'aria-atomic': true } as unknown as object)
+        : {})}
       style={[
         styles.toastContainer,
         {
